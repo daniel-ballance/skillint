@@ -1,0 +1,9 @@
+{
+  "body-too-large": {
+    "conciseness": {
+      "score": 3.0,
+      "levels": 4,
+      "confidence": 0.9
+    }
+  }
+}

@@ -1,0 +1,2 @@
+WARN skill.link-target references/guide.markdown:3:15
+ERROR skill.unreachable references/my file.md

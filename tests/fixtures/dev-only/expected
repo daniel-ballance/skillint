@@ -1,0 +1,10 @@
+INFO skill.dev-only scripts/check.test.ts
+INFO skill.dev-only scripts/conftest.py
+INFO skill.dev-only scripts/helper.ts
+INFO skill.dev-only scripts/sample.spec.ts
+ERROR skill.unreachable scripts/sample.test.md
+INFO skill.dev-only scripts/sample_test.py
+ERROR skill.unreachable scripts/test/notes.md
+INFO skill.dev-only scripts/test/support.py
+INFO skill.dev-only scripts/test_sample.py
+ERROR skill.unreachable scripts/unused.py

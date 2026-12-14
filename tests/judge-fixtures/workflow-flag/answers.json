@@ -1,0 +1,6 @@
+{
+  "workflow-flag": {
+    "workflow_complex": {"noul": 0.85},
+    "workflow_checklist": {"noul": 0.0}
+  }
+}

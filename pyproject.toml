@@ -1,0 +1,107 @@
+[project]
+name = "skillint"
+version = "0.1.0"
+description = "Lint, validate and build Agent Skills for multiple hosts."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "daniel-ballance" }]
+requires-python = ">=3.15"
+keywords = ["agent-skills", "agentskills", "skills", "linter", "markdown", "frontmatter", "llm"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Text Processing :: Markup :: Markdown",
+]
+dependencies = [
+    "markdown-it-py>=4.2.0",
+    "mdurl>=0.1.2,<0.2",
+    "pymarkdownlnt>=0.9.41",
+    "ruamel-yaml>=0.19.1",
+]
+
+[project.optional-dependencies]
+jev = ["typesafe-sdk>=0.7.5,<0.8"]
+
+[project.urls]
+Repository = "https://github.com/daniel-ballance/skillint"
+
+[project.scripts]
+skillint = "skillint.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "ty>=0.0.109",
+]
+
+[tool.uv]
+required-version = "==0.13.10"
+
+[tool.ruff]
+target-version = "py315"
+line-length = 100
+extend-exclude = [
+    "tests/fixtures",
+    "tests/validate-fixtures",
+    "tests/collection-fixtures",
+    "tests/cli-fixtures",
+    "tests/judge-fixtures",
+    "tests/build-fixtures",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"ruamel".msg = "Keep ruamel.yaml inside skillint._parse."
+"pymarkdown".msg = "Run pymarkdownlnt only inside the skillint._markdown child process."
+"typesafe_sdk".msg = "Import typesafe_sdk lazily inside skillint._jev only."
+"markdown_it".msg = "Keep markdown_it inside skillint._links."
+
+[tool.ruff.lint.per-file-ignores]
+"src/skillint/_parse.py" = ["TID251"]
+"src/skillint/_markdown.py" = ["TID251"]
+"src/skillint/_jev.py" = ["TID251"]
+"src/skillint/_links.py" = ["TID251"]
+"tests/*" = ["TID251"]
+
+[tool.ty.environment]
+python-version = "3.15"
+
+[tool.ty.src]
+include = ["src"]
+
+[tool.ty.rules]
+import-not-found = "error"
+invalid-argument-type = "error"
+invalid-explicit-return = "error"
+invalid-implicit-return = "error"
+missing-attribute = "error"
+missing-union-attribute = "error"
+
+[tool.pytest.ini_options]
+# Fixture skills ship test-named files. Collecting them writes __pycache__ into the skill.
+norecursedirs = [
+    "fixtures",
+    "validate-fixtures",
+    "collection-fixtures",
+    "cli-fixtures",
+    "judge-fixtures",
+    "build-fixtures",
+    ".*",
+    "build",
+    "dist",
+    "*.egg",
+    "__pycache__",
+]

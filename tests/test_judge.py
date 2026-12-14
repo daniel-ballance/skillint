@@ -1,0 +1,140 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from skillint import Report, Severity, judge, load_skill, validate_collection, validate_skill
+from skillint._judge import (
+    Answer,
+    Ask,
+    AskKey,
+    Choice,
+    ChoiceAnswer,
+    Noul,
+    NoulAnswer,
+    Question,
+    Reply,
+    Score,
+    ScoreAnswer,
+)
+
+JUDGE_FIXTURES = Path(__file__).parent / "judge-fixtures"
+
+
+class CannedOracle:
+    def __init__(self, answers: dict[str, dict[str, Answer]]) -> None:
+        self._answers = answers
+
+    @staticmethod
+    def from_file(path: Path) -> CannedOracle:
+        raw = json.loads(path.read_text())
+        parsed = {
+            skill: {key: _answer(value) for key, value in questions.items()}
+            for skill, questions in raw.items()
+        }
+        return CannedOracle(parsed)
+
+    def answer(self, asks: list[Ask] | tuple[Ask, ...]) -> dict[AskKey, Reply]:
+        replies: dict[AskKey, Reply] = {}
+        for ask in asks:
+            listed = self._answers.get(Path(ask.subject).name, {})
+            filled = {
+                key: listed.get(key, _uncertain(question))
+                for key, question in ask.questions.items()
+            }
+            replies[ask.key] = _answered(filled)
+        return replies
+
+
+def _answer(value: dict[str, object]) -> Answer:
+    if "noul" in value:
+        return NoulAnswer(float(value["noul"]))
+    if "score" in value:
+        return ScoreAnswer(float(value["score"]), int(value["levels"]), float(value["confidence"]))
+    if "choice" in value:
+        choice = value["choice"]
+        assert isinstance(choice, dict)
+        return ChoiceAnswer({str(key): float(item) for key, item in choice.items()})
+    raise ValueError(value)
+
+
+def _uncertain(question: Question) -> Answer:
+    if isinstance(question, Noul):
+        return NoulAnswer(0.5)
+    if isinstance(question, Score):
+        return ScoreAnswer(0.0, len(question.levels), 0.0)
+    if isinstance(question, Choice):
+        return ChoiceAnswer({})
+    raise TypeError(type(question))
+
+
+def _answered(answers: dict[str, Answer]):
+    from skillint._judge import Answered
+
+    return Answered(answers)
+
+
+def _cases() -> list[Path]:
+    return sorted(path for path in JUDGE_FIXTURES.iterdir() if path.is_dir())
+
+
+def _lines(report: Report, case: Path) -> list[str]:
+    lines = []
+    for item in report.diagnostics:
+        location = item.path
+        if item.line is not None:
+            location = f"{location}:{item.line}"
+            if item.column is not None:
+                location = f"{location}:{item.column}"
+        if item.skill:
+            skill = Path(item.skill).resolve().relative_to(case.resolve()).as_posix()
+            lines.append(f"{item.severity.name} {item.rule_id} {skill} {location}".rstrip())
+        else:
+            lines.append(f"{item.severity.name} {item.rule_id} {location}".rstrip())
+    return lines
+
+
+def _validated(case: Path):
+    skills = [load_skill(path) for path in sorted(path for path in case.iterdir() if path.is_dir())]
+    diagnostics = [item for skill in skills for item in validate_skill(skill).diagnostics]
+    diagnostics.extend(validate_collection(skills).diagnostics)
+    return skills, Report(tuple(diagnostics))
+
+
+@pytest.mark.parametrize("case", _cases(), ids=lambda path: path.name)
+def test_judge_fixture(case: Path) -> None:
+    skills, base = _validated(case)
+    report = judge(skills, into=base, oracle=CannedOracle.from_file(case / "answers.json"))
+    assert _lines(report, case) == (case / "expected").read_text().splitlines()
+
+
+def test_judge_adds_only_info_and_keeps_errors() -> None:
+    for case in _cases():
+        skills, base = _validated(case)
+        report = judge(skills, into=base, oracle=CannedOracle.from_file(case / "answers.json"))
+        assert [item for item in report.diagnostics if item.severity is Severity.ERROR] == [
+            item for item in base.diagnostics if item.severity is Severity.ERROR
+        ]
+        added = [item for item in report.diagnostics if item not in base.diagnostics]
+        assert all(
+            item.severity is Severity.INFO and item.rule_id.startswith("judge.") for item in added
+        )
+
+
+def test_question_wording_is_pinned() -> None:
+    from skillint._judge import wording_digest
+
+    assert wording_digest() == "b1180f637749ba711ed9a785337cab96c579de7aac0df731c5c47d2d960456a9", (
+        "Judge question wording changed (invalidates jev-1.14.0 calibration and answer cache keys). "
+        "If intentional, recalibrate and update this pinned digest."
+    )
+
+
+def test_every_judge_rule_appears_in_a_fixture() -> None:
+    from skillint._judge import judge_rule_ids
+
+    text = "\n".join(path.read_text() for path in JUDGE_FIXTURES.glob("*/expected"))
+    missing = [rule_id for rule_id in judge_rule_ids() if rule_id not in text]
+    assert missing == [], (
+        f"Judge rules missing fixture coverage in tests/judge-fixtures/<case>/expected: {missing}"
+    )

@@ -1,0 +1,18 @@
+{
+  "skill_name": "other",
+  "evals": [
+    {
+      "id": "1",
+      "prompt": "a",
+      "expected_output": "b",
+      "files": [
+        "references/gone.md"
+      ]
+    },
+    {
+      "id": "2",
+      "prompt": "a",
+      "expected_output": "b"
+    }
+  ]
+}

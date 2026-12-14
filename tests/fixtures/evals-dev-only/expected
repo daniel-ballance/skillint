@@ -1,0 +1,6 @@
+INFO skill.dev-only evals/evals.json
+INFO skill.file-location evals/kept.json
+INFO skill.dev-only evals/notes.md
+INFO skill.dev-only references/sample.md
+INFO skill.dev-only scripts/helper.py
+ERROR skill.unreachable scripts/unused.py

@@ -1,0 +1,109 @@
+# skillint
+
+[![CI](https://github.com/daniel-ballance/skillint/actions/workflows/ci.yml/badge.svg)](https://github.com/daniel-ballance/skillint/actions/workflows/ci.yml)
+[![Python 3.15+](https://img.shields.io/badge/python-3.15%2B-blue)](https://www.python.org/)
+[![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+Check [Agent Skills](https://agentskills.io/) before you ship them. Skillint
+finds broken references, traces which files a skill uses, and shows what changes
+when you build for **Claude Code, Codex, Pi, Claude Desktop or ChatGPT Desktop**.
+
+The CLI and Python library run locally by default. Skillint reads bundled
+scripts without running them. An optional model judge is available separately.
+
+## Quick start
+
+With [uv](https://docs.astral.sh/uv/) installed, run directly from GitHub
+against a skill directory or a collection of skills.
+
+```sh
+uvx --python 3.15 --from git+https://github.com/daniel-ballance/skillint.git skillint validate ./skills
+```
+
+To install the command for repeated use, run
+
+```sh
+uv tool install --python 3.15 git+https://github.com/daniel-ballance/skillint.git
+skillint --help
+```
+
+Try it on a minimal skill in an empty directory.
+
+```sh
+mkdir -p skills/release-notes
+cat > skills/release-notes/SKILL.md <<'SKILL'
+---
+name: release-notes
+description: Draft release notes from merged changes. Use when preparing a release.
+---
+# Release notes
+
+Group changes by user impact. Put breaking changes first.
+SKILL
+
+skillint validate --summary ./skills
+```
+
+## Choose a check
+
+| Command | When to use it |
+| --- | --- |
+| `skillint lint ./skills` | Check frontmatter, file layout, Markdown and reachability. |
+| `skillint validate ./skills` | Add authoring guidance, dependency and eval checks, and duplicate names. |
+| `skillint validate --target all --explain ./skills` | See how each file is reached and which variants include it. |
+| `skillint build --out dist --target codex --target pi ./skills` | Generate installable directories under `dist/<target>/<skill-name>/`. |
+
+Pass a hidden directory such as `.agents/skills` explicitly. Discovery skips
+hidden children and stops at each skill root. Keep build output outside your
+source tree. Rebuilding replaces each generated skill directory.
+
+Skillint applies stricter conventions than the base specification, including
+ASCII frontmatter, a fixed set of keys and reachability checks. Put host-specific
+settings under `metadata`. Run targeted validation before building to catch
+settings a host drops and links that lose their destination during conversion.
+The checks model local packaging and cannot guarantee acceptance by an upload service.
+
+## Use in CI or an agent loop
+
+```sh
+skillint validate --target all --format json --summary --min-severity warn --fail-on warn ./skills
+```
+
+JSON includes stable rule identifiers, skill-relative paths and source locations
+where available. The summary lists every scanned skill and counts findings
+before filtering. Add `--explain` to include file chains and target lists.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | No findings met the failure threshold. |
+| `1` | At least one error, or a warning with `--fail-on warn`. |
+| `2` | Check arguments and directory access. Details go to stderr. |
+
+For reproducible automation, pin the Git URL to a reviewed commit by appending
+`@<commit-sha>`. The optional `--judge jev` mode sends skill content to
+TypeSafe. Review [what the judge receives](docs/reference.md#judge-with-jev)
+before enabling it on private skills.
+
+## Documentation
+
+- [Host checks and file explanations](docs/reference.md#host-validation-and-file-explanations)
+- [Build behavior](docs/reference.md#build-for-a-host)
+- [Rule reference](docs/reference.md#rule-reference) and [validation guidance](docs/reference.md#validate-rules)
+- [Python API](docs/reference.md#use-the-library)
+
+## Development
+
+The project uses Python 3.15 and uv 0.13.10. From a checkout, run
+
+```sh
+uv sync --locked --group dev
+uv run skillint --version
+./scripts/check
+```
+
+The check script runs Ruff, type checks and tests with and without optional
+dependencies. Leave `TYPESAFE_API_KEY` unset to skip the live judge test.
+
+## License
+
+[MIT](LICENSE) © 2026 daniel-ballance

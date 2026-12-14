@@ -1,0 +1,17 @@
+{
+  "alpha": {
+    "which": {"choice": {"beta": 0.9, "pdf-tools": 0.9, "none_of_these": 0.02}},
+    "beta": {"noul": 0.8},
+    "pdf-tools": {"noul": 0.9}
+  },
+  "beta": {
+    "which": {"choice": {"alpha": 0.9, "pdf-tools": 0.9, "none_of_these": 0.02}},
+    "alpha": {"noul": 0.8},
+    "pdf-tools": {"noul": 0.9}
+  },
+  "pdf-tools": {
+    "which": {"choice": {"alpha": 0.9, "beta": 0.9, "none_of_these": 0.02}},
+    "alpha": {"noul": 0.9},
+    "beta": {"noul": 0.9}
+  }
+}

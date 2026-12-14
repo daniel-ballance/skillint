@@ -1,0 +1,4 @@
+WARN validate.description-vague body-payload-over SKILL.md:3:14
+INFO judge.description-when body-payload-over SKILL.md:3:14
+WARN validate.skill-md-tokens body-payload-over SKILL.md:5:1
+INFO judge.skipped body-payload-over SKILL.md:5:1

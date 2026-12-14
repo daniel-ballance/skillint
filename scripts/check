@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+pkg_dir="$repo_root"
+
+required_uv="$(
+  sed -nE 's/^required-version[[:space:]]*=[[:space:]]*"==([^"]+)"/\1/p' \
+    "$pkg_dir/pyproject.toml"
+)"
+
+run_uv() {
+  if command -v uv >/dev/null 2>&1 && [[ "$(uv --version)" == "uv ${required_uv}"* ]]; then
+    uv "$@"
+  elif command -v mise >/dev/null 2>&1; then
+    mise x "uv@${required_uv}" -- uv "$@"
+  else
+    uv "$@"
+  fi
+}
+
+cd "$pkg_dir"
+# Run plain pytest before installing extras: uv run does not uninstall them.
+run_uv sync --locked --group dev
+run_uv run ruff check
+run_uv run ruff format --check
+run_uv run pytest -q
+run_uv run --all-extras ty check
+run_uv run --all-extras pytest -q

@@ -1,0 +1,10 @@
+{
+  "alpha": {
+    "which": {"choice": {"beta": 0.81, "none_of_these": 0.1}},
+    "beta": {"noul": 0.8}
+  },
+  "beta": {
+    "which": {"choice": {"alpha": 0.2, "none_of_these": 0.7}},
+    "alpha": {"noul": 0.2}
+  }
+}

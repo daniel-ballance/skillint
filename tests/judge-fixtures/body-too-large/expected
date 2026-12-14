@@ -1,0 +1,2 @@
+WARN validate.skill-md-tokens body-too-large SKILL.md:5:1
+INFO judge.skipped body-too-large SKILL.md:5:1

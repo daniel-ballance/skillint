@@ -1,0 +1,15 @@
+{
+  "skill_name": "evals-count",
+  "evals": [
+    {
+      "id": "1",
+      "prompt": "prompt 1",
+      "expected_output": "output 1"
+    },
+    {
+      "id": "2",
+      "prompt": "prompt 2",
+      "expected_output": "output 2"
+    }
+  ]
+}

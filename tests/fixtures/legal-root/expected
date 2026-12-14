@@ -1,0 +1,9 @@
+ERROR skill.unreachable extra/COPYRIGHT.txt
+INFO skill.file-location extra/COPYRIGHT.txt
+ERROR skill.unreachable license.md
+INFO skill.file-location license.md
+WARN markdown.MD042 license.md:3:5
+ERROR skill.unreachable references/LICENSE.md
+WARN markdown.MD042 references/LICENSE.md:3:5
+ERROR skill.unreachable references/LICENSE.txt
+WARN skill.text-lines references/LICENSE.txt:501:1

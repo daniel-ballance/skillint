@@ -1,0 +1,7 @@
+WARN validate.script-dependencies scripts/app.cjs:1:24
+WARN validate.script-dependencies scripts/app.mjs:1:22
+WARN validate.script-dependencies scripts/bare.mjs:1:21
+WARN validate.script-dependencies scripts/multi.mjs:3:9
+WARN validate.script-dependencies scripts/run.py:1:8
+WARN validate.script-dependencies scripts/run.py:2:6
+WARN validate.script-dependencies scripts/types.ts:1:27

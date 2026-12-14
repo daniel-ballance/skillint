@@ -1,0 +1,9 @@
+[project]
+dependencies = ["Python..__Dotenv>=1", "Project.Package[extra]>=1"]
+
+[project.optional-dependencies]
+feature = ["Optional-Package"]
+other = ["unrelated"]
+
+[dependency-groups]
+dev = ["group-only-package"]

@@ -1,0 +1,11 @@
+{
+  "skill_name": "evals-dev-only",
+  "evals": [
+    {
+      "id": "one",
+      "prompt": "Run scripts/helper.py",
+      "expected_output": "ok",
+      "files": ["references/sample.md"]
+    }
+  ]
+}

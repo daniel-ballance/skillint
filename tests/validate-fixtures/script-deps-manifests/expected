@@ -1,0 +1,3 @@
+WARN validate.script-dependencies scripts/check.py:12:8
+WARN validate.script-dependencies scripts/check.py:13:8
+WARN validate.script-dependencies scripts/check.py:14:8

@@ -1,0 +1,2 @@
+WARN validate.description-vague vague-low-confidence SKILL.md:3:14
+WARN validate.description-when vague-low-confidence SKILL.md:3:14

@@ -1,0 +1,17 @@
+{
+  "a": {
+    "which": {"choice": {"b": 0.9, "c": 0.01, "none_of_these": 0.05}},
+    "b": {"noul": 0.8},
+    "c": {"noul": 0.1}
+  },
+  "b": {
+    "which": {"choice": {"a": 0.9, "c": 0.01, "none_of_these": 0.05}},
+    "a": {"noul": 0.8},
+    "c": {"noul": 0.1}
+  },
+  "c": {
+    "which": {"choice": {"a": 0.01, "b": 0.01, "none_of_these": 0.9}},
+    "a": {"noul": 0.1},
+    "b": {"noul": 0.1}
+  }
+}

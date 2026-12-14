@@ -1,0 +1,3 @@
+WARN validate.duplicate-name one/shared SKILL.md:2:7
+WARN validate.duplicate-name three/shared SKILL.md:2:7
+WARN validate.duplicate-name two/shared SKILL.md:2:7

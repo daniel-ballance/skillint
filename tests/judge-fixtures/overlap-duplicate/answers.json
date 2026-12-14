@@ -1,0 +1,12 @@
+{
+  "left": {
+    "which": {"choice": {"right": 0.9, "shared": 0.9, "none_of_these": 0.05}},
+    "right": {"noul": 0.9},
+    "shared": {"noul": 0.9}
+  },
+  "right": {
+    "which": {"choice": {"left": 0.9, "shared": 0.9, "none_of_these": 0.05}},
+    "left": {"noul": 0.9},
+    "shared": {"noul": 0.9}
+  }
+}

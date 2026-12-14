@@ -1,0 +1,10 @@
+{
+  "a": {
+    "which": {"choice": {"b": 0.9, "none_of_these": 0.05}},
+    "b": {"noul": 0.8}
+  },
+  "b": {
+    "which": {"choice": {"a": 0.9, "none_of_these": 0.05}},
+    "a": {"noul": 0.8}
+  }
+}

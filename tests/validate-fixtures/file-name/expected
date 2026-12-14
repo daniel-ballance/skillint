@@ -1,0 +1,9 @@
+INFO validate.file-name references/doc2.md
+INFO validate.file-name references/file10.md
+INFO validate.file-name references/misc.md
+INFO validate.file-name references/new.md
+INFO validate.file-name references/stuff.md
+INFO validate.file-name references/temp.md
+INFO validate.file-name references/tmp.md
+INFO validate.file-name references/untitled1.md
+INFO validate.file-name scripts/file.py

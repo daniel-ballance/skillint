@@ -1,0 +1,15 @@
+WARN skill.self-reference SKILL.md:7:30
+WARN skill.self-reference SKILL.md:8:16
+WARN skill.self-reference SKILL.md:9:15
+WARN skill.link-target SKILL.md:10:12
+WARN skill.self-reference SKILL.md:10:12
+WARN skill.self-reference SKILL.md:11:15
+WARN skill.self-reference SKILL.md:12:16
+WARN skill.self-reference SKILL.md:13:30
+INFO skill.cross-skill-link SKILL.md:14:13
+INFO skill.file-location playbooks/onboard.md
+WARN skill.self-reference references/deep/a.md:3:16
+WARN skill.self-reference references/note.md:3:30
+WARN skill.self-reference references/note.md:4:16
+WARN skill.self-reference references/note.md:6:14
+WARN skill.self-reference references/note.md:7:12

@@ -1,0 +1,8 @@
+{
+  "skill_name": "evals-assertions-null",
+  "evals": [
+    {"id": 1, "prompt": "p", "expected_output": "o", "assertions": null},
+    {"id": 2, "prompt": "p", "expected_output": "o"},
+    {"id": 3, "prompt": "p", "expected_output": "o"}
+  ]
+}

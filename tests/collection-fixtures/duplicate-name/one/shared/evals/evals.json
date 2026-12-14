@@ -1,0 +1,20 @@
+{
+  "skill_name": "shared",
+  "evals": [
+    {
+      "id": "1",
+      "prompt": "a",
+      "expected_output": "b"
+    },
+    {
+      "id": "2",
+      "prompt": "a",
+      "expected_output": "b"
+    },
+    {
+      "id": "3",
+      "prompt": "a",
+      "expected_output": "b"
+    }
+  ]
+}
