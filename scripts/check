@@ -4,22 +4,25 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 pkg_dir="$repo_root"
 
-required_uv="$(
-  sed -nE 's/^required-version[[:space:]]*=[[:space:]]*"==([^"]+)"/\1/p' \
+# The oldest uv that pyproject.toml accepts. mise fetches it when the local uv is out of range.
+minimum_uv="$(
+  sed -nE 's/^required-version[[:space:]]*=[[:space:]]*">=([0-9.]+).*/\1/p' \
     "$pkg_dir/pyproject.toml"
 )"
 
+cd "$pkg_dir"
+
 run_uv() {
-  if command -v uv >/dev/null 2>&1 && [[ "$(uv --version)" == "uv ${required_uv}"* ]]; then
+  # uv version reads pyproject.toml, so it fails when this uv is out of range.
+  if command -v uv >/dev/null 2>&1 && uv version >/dev/null 2>&1; then
     uv "$@"
   elif command -v mise >/dev/null 2>&1; then
-    mise x "uv@${required_uv}" -- uv "$@"
+    mise x "uv@${minimum_uv}" -- uv "$@"
   else
     uv "$@"
   fi
 }
 
-cd "$pkg_dir"
 # Run plain pytest before installing extras: uv run does not uninstall them.
 run_uv sync --locked --group dev
 run_uv run ruff check

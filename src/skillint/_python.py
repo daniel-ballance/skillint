@@ -19,7 +19,7 @@ class PythonImport:
 def python_imports(text: str) -> tuple[PythonImport, ...]:
     try:
         tree = ast.parse(text)
-    except SyntaxError, RecursionError, ValueError:
+    except (SyntaxError, RecursionError, ValueError):
         return ()
     found: list[PythonImport] = []
     for node in ast.walk(tree):

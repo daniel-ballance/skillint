@@ -56,7 +56,7 @@ class AnswerCache:
     def get(self, key: AskKey) -> Answered | None:
         try:
             text = self._path(key).read_bytes().decode()
-        except OSError, UnicodeError:
+        except (OSError, UnicodeError):
             return None
         return Answered.from_json(text)
 

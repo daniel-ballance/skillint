@@ -35,7 +35,7 @@ By default, the command exits with one of three codes. Use `--fail-on warn` with
 
 ## Install and run
 
-The project needs Python 3.15 and [uv](https://docs.astral.sh/uv/).
+The project needs Python 3.13 or later and [uv](https://docs.astral.sh/uv/).
 From the repository root, run:
 
 ```console

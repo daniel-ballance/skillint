@@ -27,6 +27,7 @@ from skillint._model import (
     SKILL_MD,
     Edge,
     FileMention,
+    FrozenMap,
     ReferenceGraph,
     Skill,
     SkillFile,
@@ -89,7 +90,7 @@ def analyze(skill: Skill, *, codex: bool = True) -> SkillAnalysis:
     links = _classified_links(skill, files)
     by_source = _links_by_source(links)
     slashes = backslash_mentions(skill)
-    imports = frozendict(
+    imports = FrozenMap(
         {
             path: found
             for path, file in files.items()
