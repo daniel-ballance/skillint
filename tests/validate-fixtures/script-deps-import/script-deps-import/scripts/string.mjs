@@ -1,4 +1,4 @@
 const note = "/*";
-import "left-pad";
+import "pad-string";
 const end = "*/";
 const url = "http://example.com";

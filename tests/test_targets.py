@@ -157,3 +157,42 @@ def test_duplicate_targets_preserve_single_collection_analysis(tmp_path, monkeyp
     output = capsys.readouterr().out
     assert "target.link-detail" not in output
     assert output.count("[pi]") == 2
+
+
+def test_newer_claude_code_keys_are_lifted_and_dropped_elsewhere(tmp_path):
+    from skillint import build_skill
+
+    root = tmp_path / "demo"
+    root.mkdir()
+    (root / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Use when checking which host keys a build lifts.\n"
+        "metadata:\n  effort: high\n  when_to_use: Use for release notes.\n"
+        '  background: "false"\n  paths: "src/**"\n  shell: bash\n  arguments: version\n'
+        "  disallowed-tools: Bash\n  owner: docs\n---\n# Demo\n\nBody.\n"
+    )
+    skill = load_skill(root)
+
+    def front(target):
+        (built,) = build_skill(skill, target).skills
+        text = next(file.data for file in built.files if file.path.name == "SKILL.md").decode()
+        return text.split("---\n")[1]
+
+    claude = front(Target.CLAUDE_CODE)
+    for line in (
+        "effort: high",
+        "when_to_use: Use for release notes.",
+        "background: false",
+        "paths: src/**",
+        "shell: bash",
+        "arguments: version",
+        "disallowed-tools: Bash",
+    ):
+        assert f"\n{line}\n" in claude
+    assert "metadata:\n  owner: docs\n" in claude
+    assert front(Target.CODEX).endswith("metadata:\n  owner: docs\n")
+
+    (root / "SKILL.md").write_text((root / "SKILL.md").read_text().replace('"false"', '"no"'))
+    report = lint_skill(load_skill(root), targets=[Target.CLAUDE_CODE])
+    assert [item.rule_id for item in report.diagnostics if item.severity.name == "ERROR"] == [
+        "target.boolean"
+    ]

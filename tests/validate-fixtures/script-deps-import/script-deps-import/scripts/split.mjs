@@ -1,4 +1,4 @@
 import {
   localName
 }
-export { x } from "left-pad";
+export { x } from "pad-split";

@@ -157,7 +157,7 @@ instructions into the current skill or describe the section in prose.
 | --- | --- | --- |
 | `target.omitted` | INFO or WARN | The listed variants drop a host key. A dropped restriction on manual or automatic invocation gets a warning. |
 | `target.link-detail` | WARN | Rewriting a sibling link to a name loses a file path, query or section. |
-| `target.boolean` | ERROR | A lifted invocation flag must be the string `"true"` or `"false"`. A top-level boolean takes precedence for `disable-model-invocation`. |
+| `target.boolean` | ERROR | A lifted boolean key (`user-invocable`, `background` or `disable-model-invocation`) must be the string `"true"` or `"false"`. A top-level boolean takes precedence for `disable-model-invocation`. |
 | `pi.allowed-tools` | WARN | [Pi ignores this field](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/skills.md). Configure tool access in the harness. |
 | `claude-code.invocation` | ERROR | Both manual and automatic invocation are disabled. |
 | `claude-code.context` | ERROR | Use `fork` or omit the setting for inline execution. |
@@ -284,21 +284,29 @@ $ uv run skillint lint --format json tests/fixtures/name-mismatch/pdf-tools
 
 A file that nothing points to is dead weight, so `skill.unreachable` reports it as an
 `ERROR`. A file is reachable when `SKILL.md`, or a file that `SKILL.md` reaches, mentions
-its path or directly imports it as a sibling Python module.
+its path or imports it as a bundled Python module.
 
 - In a Python file, `import helper`, `from helper import run`, `from . import helper`
-  and `from .helper import run` reach `helper.py` in the same directory. Imports
-  are parsed without execution. Dotted packages, dynamic imports and imports from
-  parent directories still need explicit path mentions. If parsing fails, ordinary
-  path scanning still runs.
+  and `from .helper import run` reach `helper.py` in the same directory. A package
+  works the same way: `from validators import Check` reaches `validators/__init__.py`,
+  `import validators.base` and `from validators import base` reach `validators/base.py`,
+  and `from ..common import names` climbs one directory. An absolute import looks in
+  the importing file's directory first, then in each parent up to the skill root,
+  which covers a skill that runs `python -m scripts.tool`. A module also reaches the
+  `__init__.py` of each package it lives in. Imports are parsed without execution.
+  Dynamic imports and paths that code builds at run time still need explicit path
+  mentions. If parsing fails, ordinary path scanning still runs.
+- A fenced `python` example in a Markdown file reaches the bundled modules it
+  imports, such as `from core.gif_builder import GIFBuilder` in `SKILL.md`.
 - Any mention counts: a Markdown link or image, a code span, fenced code, or bare text
   such as `scripts/extract.py`. Scripts are scanned too. Binary files can be reached,
   but their contents are not scanned.
 - Write the path relative to the skill root or relative to the mentioning file, with
   or without a leading `./`.
 - To reach a whole directory, write its name with a trailing slash, such as `assets/`,
-  or link to it. The bare word `assets` does not count, because words such as
-  "references" and "scripts" appear in ordinary sentences.
+  write it as a path with a leading `./` or `../`, such as `./assets`, or link to it.
+  The bare word `assets` does not count, because words such as "references" and
+  "scripts" appear in ordinary sentences.
 - A placeholder for the skill's own directory counts as part of the path. These all
   reach `scripts/run.py`: `<skill dir>/scripts/run.py`, `{baseDir}/scripts/run.py`,
   `${CLAUDE_SKILL_DIR}/scripts/run.py`, and `$SKILL_DIR/scripts/run.py`.
@@ -315,7 +323,9 @@ its path or directly imports it as a sibling Python module.
   Symlinks inside a skill are never followed.
 
 `SKILL.md` is hop 0. A file is one hop further than the nearest file that mentions it.
-`skill.hop-depth` warns when a file is more than 3 hops from `SKILL.md`.
+`skill.hop-depth` warns when a file is more than 3 hops from `SKILL.md`. Python
+modules are exempt, because the interpreter follows an import chain and the agent
+does not.
 
 A Markdown file with a `.md` or `.markdown` suffix is never a dev-only candidate,
 except under `evals/` and except a root `README.md` or `CHANGELOG.md`, which are
@@ -334,9 +344,12 @@ in the [rule reference](#rule-reference).
 six come from the specification. `disable-model-invocation` is Skillint's addition,
 and Pi honours it. Any other top-level key is an `ERROR`.
 
-Put host-specific keys, such as Claude Code's `argument-hint` or `model`, under
-`metadata`. The build layer lifts them out for each host. `metadata` values must be
-ASCII strings, so quote numbers such as `version: "1.0"`.
+Put host-specific keys under `metadata`. The build layer lifts them out for each
+host. For Claude Code these are `argument-hint`, `arguments`, `when_to_use`,
+`user-invocable`, `disallowed-tools`, `model`, `effort`, `context`, `agent`,
+`background`, `hooks`, `paths` and `shell`. `metadata` values must be ASCII strings,
+so quote numbers such as `version: "1.0"` and write the boolean keys
+`user-invocable`, `background` and `disable-model-invocation` as `"true"` or `"false"`.
 
 The parser reads YAML 1.2. Only `true` and `false` are booleans. `yes`, `no`, `on`, and
 `off` are strings, so `disable-model-invocation: yes` is an `ERROR`.
@@ -371,7 +384,7 @@ or `.txt`, are exempt from `skill.text-lines`, `skill.file-location`,
 | Rule id | Severity | Checks |
 | --- | --- | --- |
 | `skill.skill-md-exists` | ERROR | `SKILL.md` exists with that exact case. |
-| `skill.frontmatter` | ERROR | `SKILL.md` opens and closes its frontmatter with `---` lines, and the frontmatter is a YAML mapping with no duplicate keys. A leading UTF-8 BOM is allowed. |
+| `skill.frontmatter` | ERROR | `SKILL.md` opens and closes its frontmatter with `---` lines, and the frontmatter is a YAML mapping with no duplicate keys. A leading UTF-8 BOM is allowed. The message carries the parser's reason, and says to quote a value that contains `: ` when that is the cause. |
 | `skill.dir-name` | ERROR | The directory name matches `^[a-z0-9]+(-[a-z0-9]+)*$` and is at most 64 characters. |
 | `skill.name` | ERROR | `name` is present, an ASCII string of at most 64 characters, matches the directory-name pattern, and equals the directory name. |
 | `skill.name-reserved` | ERROR | `name` must not contain `anthropic` or `claude`. |
@@ -386,9 +399,9 @@ or `.txt`, are exempt from `skill.text-lines`, `skill.file-location`,
 | `skill.unknown-key` | ERROR | The frontmatter has no top-level key outside the seven allowed keys. |
 | `skill.body-empty` | WARN | `SKILL.md` has a non-empty body after the frontmatter. |
 | `skill.body-lines` | ERROR | The `SKILL.md` body after the frontmatter is at most 500 lines. |
-| `skill.text-lines` | WARN | Every other UTF-8 file, scripts included, is at most 500 lines. |
-| `skill.unreachable` | ERROR | Every file is reachable from `SKILL.md` through path mentions or direct sibling Python imports. |
-| `skill.hop-depth` | WARN | Every file is at most 3 hops from `SKILL.md`. |
+| `skill.text-lines` | WARN | Every other document or script is at most 500 lines. The rule covers Markdown, `.txt`, `.rst`, files with no suffix, and source files such as `.py`, `.sh`, `.js` and `.ts`. Data, markup and schema files such as `.json`, `.csv`, `.html` and `.xsd` are exempt. |
+| `skill.unreachable` | ERROR | Every file is reachable from `SKILL.md` through path mentions or Python imports of bundled modules. |
+| `skill.hop-depth` | WARN | Every file is at most 3 hops from `SKILL.md`. Python modules are exempt. |
 | `skill.link-target` | WARN | Every relative Markdown link or image resolves to a file or directory in the skill. A link resolves against the linking file's directory first, then the skill root. |
 | `skill.cross-skill-link` | INFO | A link to another skill, such as `../arena/SKILL.md`. A nested file may write that path from the skill root. The linter reports that link when the file-relative reading does not resolve. The build layer rewrites it for each host. |
 | `skill.self-reference` | WARN | A path that names the skill's own directory, such as `../my-skill/references/x.md`. Write `references/x.md`. |
@@ -405,18 +418,18 @@ rule. A collection rule sees every skill in the run. `lint` does not run this ta
 
 | Rule id | Severity | Checks |
 | --- | --- | --- |
-| `validate.description-person` | WARN | The description uses first person (`I`, `I'm`, `I'll`, `I've`, `me`, `my`, `we`, `our`) or second person (`you`, `your`) after quoted spans are removed. A pronoun inside a hyphenated word, such as `show-me-your-work`, does not count, and neither does `i.e.`. Write the description in third person, such as `Use when X`. |
-| `validate.description-when` | WARN | The description has no trigger clause. A trigger is `when`, `whenever`, `use for`, `use to`, `use on`, `use if`, `trigger`, `if the user`, `apply to`, `apply before`, `apply after`, or `apply during`. |
+| `validate.description-person` | WARN | The description uses first person (`I`, `I'm`, `I'll`, `I've`, `me`, `my`, `we`, `our`) or second person (`you`, `your`) after quoted spans are removed. A pronoun inside a hyphenated word, such as `show-me-your-work`, does not count, and neither do `i.e.`, `I/O`, or a Roman numeral after a word such as `Phase` or `Type`. Write the description in third person, such as `Use when X`. |
+| `validate.description-when` | WARN | The description has no trigger clause. A trigger is `when`, `whenever`, `use for`, `use to`, `use on`, `use if` (also after `use this skill`, `use the skill` or `use it`), `trigger`, `triggers`, `triggered`, `if the user`, `apply to`, `apply before`, `apply after`, or `apply during`. |
 | `validate.description-vague` | WARN | The description has fewer than 8 words, or contains `helps with`, `does stuff`, `processes data`, `handles files`, or `works with files`. |
 | `validate.name-generic` | WARN | The name is `helper`, `helpers`, `util`, `utils`, `tool`, `tools`, `document`, `documents`, `docs`, `data`, `files`, `misc`, `stuff`, or `common`. |
 | `validate.reference-toc` | INFO | A Markdown file other than `SKILL.md` is longer than 100 lines and has no contents section in its first 40 lines. A contents section is a heading matching `contents` or `table of contents`, or at least 3 in-file anchor links. Root legal files are exempt. |
 | `validate.reference-depth` | INFO | A Markdown file other than `SKILL.md`, a dev-only file, or a legal file sits at hop 2 or 3. Scripts are exempt. Hop 4 and beyond is `skill.hop-depth`. |
 | `validate.skill-md-tokens` | WARN | The `SKILL.md` body is over 5000 tokens, estimated as characters divided by 4. |
-| `validate.time-sensitive` | INFO | A Markdown line has a dated conditional: `before`, `after`, `until`, `since`, `as of`, or `by`, then an optional month and day, then a year from 1900 to 2099. Only Markdown body lines are checked. The `SKILL.md` frontmatter, fenced code (backtick or tilde), and `<details>` blocks are skipped. |
-| `validate.script-dependencies` | WARN | A script imports an undocumented third-party package. The rule checks the `SKILL.md` body and `compatibility`, inline PEP 723 metadata, `requirements.txt`, and `package.json`. For Python, it also reads `[project].dependencies` and `[project.optional-dependencies]` from `pyproject.toml`, and applies PEP 503 normalization by lowercasing names and collapsing runs of hyphens, underscores, and dots to a hyphen. Prose may use either hyphens or underscores. Python imports are parsed without execution and common import names map to their packages, such as `yaml` to `pyyaml`. JavaScript includes `import ... from`, bare `import "x"`, `export ... from`, `require`, and `import()`, with comments stripped first. Dev-only scripts are exempt and dev-only manifests are excluded. |
+| `validate.time-sensitive` | INFO | A Markdown line has a dated conditional: `before`, `after`, `until`, `since`, `as of`, or `by`, then an optional month and day, then a year from 1900 to 2099. A quantity such as `by 2000 tokens` or `by 2000%` is not a year. Only Markdown body lines are checked. The `SKILL.md` frontmatter, fenced code (backtick or tilde), and `<details>` blocks are skipped. |
+| `validate.script-dependencies` | WARN | A script imports an undocumented third-party package. The rule checks the `SKILL.md` body and `compatibility`, inline PEP 723 metadata, `requirements.txt`, and `package.json`. For Python, it also reads `[project].dependencies` and `[project.optional-dependencies]` from `pyproject.toml`, and applies PEP 503 normalization by lowercasing names and collapsing runs of hyphens, underscores, and dots to a hyphen. Prose may use either hyphens or underscores. Python imports are parsed without execution and common import names map to their packages, such as `yaml` to `pyyaml`. JavaScript includes `import ... from`, bare `import "x"`, `export ... from`, `require`, and `import()`, with comments stripped first. A package named after an everyday word, such as `requests` or `click`, counts as documented in prose only inside a code span or on a line that talks about dependencies, with a word such as `install`, `requires`, `uses` or `pip`. Each undocumented package is reported once, at its first import, with the number of other files that import it. Dev-only scripts are exempt and dev-only manifests are excluded. |
 | `validate.script-intent` | INFO | A script (a code file under `scripts/`, or any file with a shebang) that `SKILL.md` or a Markdown file names is never named with a run cue on the same line. Run cues include `python`, `python3`, `uv run`, `node`, `bun`, `deno`, `npx`, `bash`, `sh`, a leading `./`, and the words `run` and `execute`. A script named only from other scripts is exempt. |
 | `validate.file-name` | INFO | A bundled file stem is `doc`, `file`, `untitled`, `temp`, `tmp`, or `new`, with optional digits, or `misc` or `stuff`. Legal and dev-only files are exempt. |
-| `validate.evals` | WARN | A missing `evals/evals.json` is silent. If the file exists, warn when it is not valid JSON, does not match the eval schema, has fewer than 3 cases, names a different skill, or lists a `files` path that does not exist. One finding per problem. |
+| `validate.evals` | WARN | A missing `evals/evals.json` is silent. If the file exists, warn when it is not valid JSON, does not match the eval schema, has fewer than 3 cases, names a different skill, or lists a `files` path that does not exist. A case holds `id`, `prompt` and `expected_output`, and may hold `files` and either `assertions` or `expectations`. A schema finding names the case and the key at fault. One finding per problem. |
 | `validate.duplicate-name` | WARN | Two or more skills in the run declare the same `name`. Every skill involved is reported. |
 
 ## Judge with Jev

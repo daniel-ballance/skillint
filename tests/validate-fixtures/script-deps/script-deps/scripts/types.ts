@@ -1,1 +1,1 @@
-import type { Pad } from "left-pad";
+import type { Pad } from "pad-types";

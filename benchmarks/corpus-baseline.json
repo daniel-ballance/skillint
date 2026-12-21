@@ -1,0 +1,25 @@
+{
+  "counts": {
+    "error": 142,
+    "info": 1175,
+    "warn": 49
+  },
+  "error": {
+    "skill.ascii": 5,
+    "skill.body-lines": 1,
+    "skill.description": 1,
+    "skill.name-reserved": 1,
+    "skill.unreachable": 134
+  },
+  "skills": 19,
+  "warn": {
+    "markdown.MD020": 7,
+    "skill.link-target": 1,
+    "skill.text-lines": 27,
+    "validate.description-person": 4,
+    "validate.description-vague": 1,
+    "validate.description-when": 1,
+    "validate.script-dependencies": 5,
+    "validate.skill-md-tokens": 3
+  }
+}

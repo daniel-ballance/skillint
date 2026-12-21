@@ -1,1 +1,1 @@
-export { x } from "left-pad";
+export { x } from "pad-reexport";

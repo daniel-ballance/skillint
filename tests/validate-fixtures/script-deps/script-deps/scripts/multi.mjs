@@ -1,3 +1,3 @@
 import {
   pad
-} from "left-pad";
+} from "pad-multi";
