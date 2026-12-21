@@ -24,7 +24,7 @@ from skillint._parse import check_skill_path, load_skill, scan_error
 from skillint._rules import check_skills, rule_ids, validate_collection
 
 _OUTPUT = (
-    "[--format text|json] [--summary] [--min-severity info|warn|error] "
+    "[--format text|json|github] [--summary] [--min-severity info|warn|error] "
     "[--ignore RULE] [--config FILE]"
 )
 _TARGET = "[--target " + "|".join((*Target, "all")) + "]"
@@ -126,7 +126,7 @@ def _help(command: str) -> str:
     lines = [
         _COMMAND_USAGE[command],
         detail,
-        "  --format        Print text (default) or JSON",
+        "  --format        Print text (default), JSON or GitHub Actions annotations",
         "  --summary       Include skill and diagnostic counts before filtering",
         "  --min-severity  Show findings at this level or higher (default info)",
         "  --ignore        Drop a rule id or pattern such as 'markdown.*'. Repeat or use commas",
@@ -201,7 +201,7 @@ def _arguments(argv: list[str]) -> _Arguments | None:
             ignored.extend(item.strip() for item in value.split(",") if item.strip())
         options[name] = value
     style = options.get("--format", "text")
-    if style not in {"text", "json"}:
+    if style not in {"text", "json", "github"}:
         raise UsageError(f"unknown format: {style}")
     levels: dict[str, Severity] = {level.name.lower(): level for level in Severity}
     minimum = options.get("--min-severity", "info")
@@ -331,7 +331,8 @@ def _render(
                 "fail_on": args.fail_on.name.lower(),
             }
         return json.dumps(payload, indent=2) + "\n"
-    output = "".join(f"{_printable(_text_item(item))}\n" for item in visible)
+    line = _github_item if args.style == "github" else _text_item
+    output = "".join(f"{line(item)}\n" for item in visible)
     for item in explanations:
         route = " -> ".join(item.chain) if item.chain else item.path
         hosts = f" [{', '.join(item.targets) or 'excluded'}]" if args.targets else ""
@@ -354,7 +355,37 @@ def _printable(text: str) -> str:
     return _UNSAFE.sub(lambda match: match[0].encode("unicode_escape").decode("ascii"), text)
 
 
+_GITHUB_LEVELS = {Severity.ERROR: "error", Severity.WARN: "warning", Severity.INFO: "notice"}
+
+
+def _github_item(item: Diagnostic) -> str:
+    """One workflow command, which GitHub Actions shows on the changed line."""
+    file = f"{item.skill}/{item.path}" if item.skill and item.path else item.skill or item.path
+    fields = [("file", file), ("line", item.line), ("col", item.column), ("title", item.rule_id)]
+    if item.line is None:
+        fields = [field for field in fields if field[0] != "col"]
+    properties = ",".join(
+        f"{name}={_github_escape(str(value), property=True)}"
+        for name, value in fields
+        if value not in (None, "")
+    )
+    message = _github_escape(item.message, property=False)
+    return f"::{_GITHUB_LEVELS[item.severity]} {properties}::{message}"
+
+
+def _github_escape(text: str, *, property: bool) -> str:
+    # The runner decodes these after it splits a command, so a skill cannot add one.
+    text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    if property:
+        text = text.replace(":", "%3A").replace(",", "%2C")
+    return _printable(text)
+
+
 def _text_item(item: Diagnostic) -> str:
+    return _printable(_text_line(item))
+
+
+def _text_line(item: Diagnostic) -> str:
     location = item.skill
     if item.path:
         location = f"{location}/{item.path}" if location else item.path

@@ -77,6 +77,13 @@ JSON includes stable rule identifiers, skill-relative paths and source locations
 where available. The summary lists every scanned skill and counts findings
 before filtering. Add `--explain` to include file chains and target lists.
 
+In GitHub Actions, `--format github` puts each finding on the line of the pull
+request that caused it:
+
+```yaml
+- run: uvx skillint validate --format github --min-severity warn ./skills
+```
+
 | Exit | Meaning |
 | --- | --- |
 | `0` | No findings met the failure threshold. |
