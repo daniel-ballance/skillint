@@ -110,13 +110,13 @@ def test_dev_only_says_the_build_strips_it(capsys) -> None:
     assert code == 1
     assert err == ""
     assert out == (
-        f"INFO skill.dev-only {path}/scripts/check.test.ts "
+        f"INFO skill.dev-only {path}/scripts/check.test.mjs "
         "development-only file; the build strips it\n"
         f"INFO skill.dev-only {path}/scripts/conftest.py "
         "development-only file; the build strips it\n"
-        f"INFO skill.dev-only {path}/scripts/helper.ts "
+        f"INFO skill.dev-only {path}/scripts/helper.mjs "
         "development-only file; the build strips it\n"
-        f"INFO skill.dev-only {path}/scripts/sample.spec.ts "
+        f"INFO skill.dev-only {path}/scripts/sample.spec.mjs "
         "development-only file; the build strips it\n"
         f"ERROR skill.unreachable {path}/scripts/sample.test.md "
         "nothing reachable from SKILL.md names this file\n"

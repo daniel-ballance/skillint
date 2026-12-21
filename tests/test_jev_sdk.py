@@ -55,8 +55,10 @@ def test_description_asks_send_only_the_description_to_the_pinned_model() -> Non
     reply = _send(_client(handler), _ask("Formats SQL. Use when the user pastes SQL."))
     assert reply == Answered({"desc_when": NoulAnswer(0.2)})
     assert seen[0]["model"] == MODEL
-    assert seen[0]["state"] == {"description": "Formats SQL. Use when the user pastes SQL."}
-    assert "body" not in seen[0]["state"]
+    state = seen[0]["state"]
+    assert isinstance(state, dict)
+    assert state == {"description": "Formats SQL. Use when the user pastes SQL."}
+    assert "body" not in state
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from skillint import Target, build_skill, load_skill, write_build
+from skillint import Target, build_skill, lint_skill, load_skill, write_build
 from skillint.cli import run
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
@@ -84,3 +84,34 @@ def test_build_writes_below_a_symlinked_output_directory(tmp_path) -> None:
     (real / "dist/pi/alpha").symlink_to(real / "dist/pi/moved", target_is_directory=True)
     with pytest.raises(ValueError, match="symlink"):
         write_build(result, link / "dist")
+
+
+def test_symlinks_inside_a_skill_are_never_followed(tmp_path: Path) -> None:
+    (tmp_path / "outside.txt").write_text("scripts/hidden.py\n")
+    skill_dir = tmp_path / "symlink-skill"
+    (skill_dir / "assets").mkdir(parents=True)
+    (skill_dir / "scripts").mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: symlink-skill\ndescription: Checks that symlinks are not followed.\n"
+        "---\n# Check\n\nSee assets/link.txt.\n"
+    )
+    (skill_dir / "scripts/hidden.py").write_text("print('hidden')\n")
+    (skill_dir / "assets/link.txt").symlink_to(Path("../../outside.txt"))
+    report = lint_skill(load_skill(skill_dir))
+    assert [(d.severity.name, d.rule_id, d.path) for d in report.diagnostics] == [
+        ("ERROR", "skill.unreachable", "scripts/hidden.py")
+    ]
+
+
+def test_symlinked_directory_inside_a_skill_is_not_traversed(tmp_path: Path) -> None:
+    skill_dir = tmp_path / "symlink-dir"
+    (skill_dir / "scripts").mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: symlink-dir\ndescription: Checks a symlinked directory.\n"
+        "---\n# Check\n\nBody text.\n"
+    )
+    (skill_dir / "scripts/linked").symlink_to(Path(".."), target_is_directory=True)
+    report = lint_skill(load_skill(skill_dir))
+    assert [(d.severity.name, d.rule_id, d.path) for d in report.diagnostics] == [
+        ("ERROR", "skill.unreachable", "scripts/linked")
+    ]

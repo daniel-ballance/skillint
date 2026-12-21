@@ -127,7 +127,8 @@ uv run skillint --version
 ```
 
 The check script runs Ruff, type checks and tests with and without optional
-dependencies. Leave `TYPESAFE_API_KEY` unset to skip the live judge test.
+dependencies. Opt-in suites live under `tests/live/` (set `TYPESAFE_API_KEY`)
+and `tests/freethreaded/` (free-threaded Python).
 
 The suite runs on Python 3.13 with `UV_PYTHON=3.13 ./scripts/check`. Continuous
 integration runs both versions on Linux and macOS.

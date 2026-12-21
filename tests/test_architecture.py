@@ -319,8 +319,19 @@ def test_project_skills_pass_their_own_checks() -> None:
             *validate_skill(skill).diagnostics,
         )
         assert [f"{item.rule_id} {item.message}" for item in found] == []
-        link = REPO_ROOT / ".claude" / "skills" / path.name
-        assert link.is_symlink() and link.resolve() == path.resolve()
+        mirror = REPO_ROOT / ".claude" / "skills" / path.name
+        assert mirror.is_dir() and not mirror.is_symlink()
+        expected_files = {
+            item.relative_to(path).as_posix(): item.read_bytes()
+            for item in sorted(path.rglob("*"))
+            if item.is_file()
+        }
+        actual_files = {
+            item.relative_to(mirror).as_posix(): item.read_bytes()
+            for item in sorted(mirror.rglob("*"))
+            if item.is_file()
+        }
+        assert actual_files == expected_files
 
 
 def test_ruff_banned_api_covers_third_party_boundaries() -> None:

@@ -13,6 +13,7 @@ from skillint._links import (
     FileLink,
     OutsideLink,
     classify_link,
+    link_targets,
 )
 
 _ROOT = PurePosixPath("SKILL.md")
@@ -134,7 +135,7 @@ def test_hops_are_read_only_and_lint_is_unchanged(tmp_path: Path) -> None:
     script = PurePosixPath("scripts/run.py")
 
     with pytest.raises(TypeError):
-        graph.hops[script] = 99
+        _assign_item(graph.hops, script, 99)
 
     assert graph.hops[script] == 2
     assert lint_skill(skill) == baseline
@@ -183,6 +184,10 @@ def _write_skill(root: Path) -> None:
     (root / "scripts" / "run.py").write_text("print(1)\n")
 
 
+def _assign_item(mapping, key, value) -> None:
+    mapping[key] = value
+
+
 def test_frozen_map_is_a_read_only_value() -> None:
     from skillint._model import FrozenMap
 
@@ -192,10 +197,20 @@ def test_frozen_map_is_a_read_only_value() -> None:
     assert one != FrozenMap({"a": 1}) and len(one) == 2 and list(one) == ["a", "b"]
     assert pickle.loads(pickle.dumps(one)) == one and repr(one) == "FrozenMap({'a': 1, 'b': 2})"
     with pytest.raises(TypeError):
-        one["c"] = 3  # ty: ignore[invalid-assignment]
+        _assign_item(one, "c", 3)
     with pytest.raises(AttributeError):
-        one._items = {}  # ty: ignore[invalid-assignment]
+        setattr(one, "_items", {})
     source = {"a": 1}
     copy = FrozenMap(source)
     source["a"] = 2
     assert copy["a"] == 1
+
+
+def test_link_targets_fallback_uses_paragraph_start_line() -> None:
+    targets = link_targets(
+        markdown_it.MarkdownIt(),
+        "Line 1\n[Note](references/note.md#sec)\nLine 3\n",
+    )
+    assert len(targets) == 1
+    assert targets[0].path == "references/note.md"
+    assert (targets[0].line, targets[0].column) == (1, None)

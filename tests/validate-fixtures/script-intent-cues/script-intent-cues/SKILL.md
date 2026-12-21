@@ -7,8 +7,8 @@ description: Use when the user asks for a careful detailed edit of this skill.
 python3 scripts/a.py
 uv run scripts/b.py
 node scripts/c.mjs
-bun scripts/d.ts
-deno scripts/e.ts
+bun scripts/d.mjs
+deno scripts/e.mjs
 npx scripts/f.mjs
 bash scripts/g.sh
 sh scripts/h.sh

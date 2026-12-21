@@ -1,2 +1,1 @@
-def pytest_configure() -> None:
-    return None
+"""Sample pytest fixtures for the dev-only skill."""

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -36,7 +37,7 @@ class CannedOracle:
         }
         return CannedOracle(parsed)
 
-    def answer(self, asks: list[Ask] | tuple[Ask, ...]) -> dict[AskKey, Reply]:
+    def answer(self, asks: Sequence[Ask]) -> dict[AskKey, Reply]:
         replies: dict[AskKey, Reply] = {}
         for ask in asks:
             listed = self._answers.get(Path(ask.subject).name, {})
@@ -50,9 +51,17 @@ class CannedOracle:
 
 def _answer(value: dict[str, object]) -> Answer:
     if "noul" in value:
-        return NoulAnswer(float(value["noul"]))
+        noul = value["noul"]
+        assert isinstance(noul, int | float)
+        return NoulAnswer(float(noul))
     if "score" in value:
-        return ScoreAnswer(float(value["score"]), int(value["levels"]), float(value["confidence"]))
+        score = value["score"]
+        levels = value["levels"]
+        confidence = value["confidence"]
+        assert isinstance(score, int | float)
+        assert isinstance(levels, int)
+        assert isinstance(confidence, int | float)
+        return ScoreAnswer(float(score), levels, float(confidence))
     if "choice" in value:
         choice = value["choice"]
         assert isinstance(choice, dict)
@@ -198,3 +207,16 @@ def test_sdk_answers_are_validated_like_cached_ones() -> None:
         sdk(type="other"),
     ):
         assert answer_from_sdk(broken) is None
+
+
+def test_score_answer_fraction_normalizes_by_levels_minus_one() -> None:
+    assert ScoreAnswer(1.0, 4, 0.9).fraction() == pytest.approx(1 / 3)
+    assert ScoreAnswer(1.0, 2, 0.9).fraction() == 1.0
+
+
+def test_verdict_rounds_confidence_to_ten_decimals() -> None:
+    from skillint._judge import Signal, Threshold, Verdict, verdict
+
+    threshold = Threshold(0.8)
+    assert verdict(Signal(0.9, 0.5 - 4e-11), threshold) is Verdict.FLAG
+    assert verdict(Signal(0.9, 0.5 - 4e-10), threshold) is Verdict.UNCERTAIN
