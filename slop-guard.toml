@@ -1,0 +1,237 @@
+[python-verification]
+runner = ["uv", "run", "--no-project", "--python", "3.12", "python", "-I", "verification/run-guard"]
+min_tests = 602
+
+[[python-verification.areas]]
+id = "baseline"
+paths = ["src", "tests"]
+
+[python]
+source_roots = ["src"]
+test_roots = ["tests"]
+allowed_tool_configs = [
+    "pyproject.toml",
+    "slop-guard.toml",
+    "waivers.toml",
+    "tests/validate-fixtures/script-deps-manifests/script-deps-manifests/pyproject.toml",
+    "tests/validate-fixtures/script-deps-manifests/script-deps-manifests/tests/pyproject.toml",
+]
+exclude_paths = [
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".nox",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".tox",
+    ".venv",
+    "__pycache__",
+    "artifacts",
+    "build",
+    "dist",
+    "migrations",
+    "mutants",
+    "node_modules",
+    "target",
+    "venv",
+    "tests/fixtures",
+    "tests/validate-fixtures",
+    "tests/collection-fixtures",
+    "tests/cli-fixtures",
+    "tests/judge-fixtures",
+    "tests/build-fixtures",
+]
+max_file_loc = 350
+max_function_loc = 60
+max_nesting_depth = 4
+max_public_methods = 12
+
+[[python-verification.areas]]
+id = "installed"
+paths = ["pyproject.toml", "uv.lock", "verification", "src"]
+checks = ["installed.python.30f8c0fd386a"]
+
+[[python-verification.areas]]
+id = "require-adoption.format"
+paths = ["."]
+checks = ["adoption.format"]
+
+[[python-verification.areas]]
+id = "require-lint.ruff"
+paths = ["."]
+checks = ["lint.ruff"]
+
+[[python-verification.areas]]
+id = "require-adoption.types"
+paths = ["."]
+checks = ["adoption.types"]
+
+[[python-verification.areas]]
+id = "require-lock.uv"
+paths = ["."]
+checks = ["lock.uv"]
+
+[[python-verification.areas]]
+id = "require-adoption.history"
+paths = ["."]
+checks = ["adoption.history"]
+
+[[python-verification.areas]]
+id = "require-adoption.duplication"
+paths = ["."]
+checks = ["adoption.duplication"]
+
+[[python-verification.areas]]
+id = "require-adoption.examples"
+paths = ["."]
+checks = ["adoption.examples"]
+
+[[python-verification.areas]]
+id = "require-adoption.properties"
+paths = ["."]
+checks = ["adoption.properties"]
+
+[[python-verification.areas]]
+id = "require-adoption.library"
+paths = ["."]
+checks = ["adoption.library"]
+
+[[python-verification.areas]]
+id = "require-adoption.live"
+paths = ["."]
+checks = ["adoption.live"]
+
+[[python-verification.areas]]
+id = "require-adoption.custom-rules"
+paths = ["."]
+checks = ["adoption.custom-rules"]
+
+[[python-verification.areas]]
+id = "require-adoption.instructions"
+paths = ["."]
+checks = ["adoption.instructions"]
+
+[[python-verification.areas]]
+id = "require-adoption.performance"
+paths = ["."]
+checks = ["adoption.performance"]
+
+[[python-verification.areas]]
+id = "require-adoption.ci"
+paths = ["."]
+checks = ["adoption.ci"]
+
+[[python-verification.areas]]
+id = "require-adoption.terminal"
+paths = ["."]
+checks = ["adoption.terminal"]
+
+[[python-verification.areas]]
+id = "require-challenge.custom-rules"
+paths = ["."]
+checks = ["challenge.custom-rules"]
+
+[[python-verification.areas]]
+id = "require-challenge.duplication"
+paths = ["."]
+checks = ["challenge.duplication"]
+
+[[python-verification.areas]]
+id = "require-challenge.examples"
+paths = ["."]
+checks = ["challenge.examples"]
+
+[[python-verification.areas]]
+id = "require-challenge.format"
+paths = ["."]
+checks = ["challenge.format"]
+
+[[python-verification.areas]]
+id = "require-challenge.history"
+paths = ["."]
+checks = ["challenge.history"]
+
+[[python-verification.areas]]
+id = "require-challenge.instructions"
+paths = ["."]
+checks = ["challenge.instructions"]
+
+[[python-verification.areas]]
+id = "require-challenge.library"
+paths = ["."]
+checks = ["challenge.library"]
+
+[[python-verification.areas]]
+id = "require-challenge.live"
+paths = ["."]
+checks = ["challenge.live"]
+
+[[python-verification.areas]]
+id = "require-challenge.performance"
+paths = ["."]
+checks = ["challenge.performance"]
+
+[[python-verification.areas]]
+id = "require-challenge.properties"
+paths = ["."]
+checks = ["challenge.properties"]
+
+[[python-verification.areas]]
+id = "require-challenge.terminal"
+paths = ["."]
+checks = ["challenge.terminal"]
+
+[[python-verification.areas]]
+id = "require-challenge.types"
+paths = ["."]
+checks = ["challenge.types"]
+
+[[python-verification.areas]]
+id = "require-challenge.scripts"
+paths = ["."]
+checks = ["challenge.scripts"]
+
+[[python-verification.areas]]
+id = "require-challenge.static"
+paths = ["."]
+checks = ["challenge.static"]
+
+[[python-verification.areas]]
+id = "require-local.supply"
+paths = ["."]
+checks = ["local.supply"]
+
+[[python-verification.areas]]
+id = "require-local.supply.negative"
+paths = ["."]
+checks = ["local.supply.negative"]
+
+[[python-verification.areas]]
+id = "require-adoption.boundaries"
+paths = ["."]
+checks = ["adoption.boundaries"]
+
+[[python-verification.areas]]
+id = "require-adoption.composition"
+paths = ["."]
+checks = ["adoption.composition"]
+
+[[python-verification.areas]]
+id = "require-challenge.boundaries"
+paths = ["."]
+checks = ["challenge.boundaries"]
+
+[[python-verification.areas]]
+id = "require-challenge.composition"
+paths = ["."]
+checks = ["challenge.composition"]
+
+[[python-verification.areas]]
+id = "require-local.feedback"
+paths = ["."]
+checks = ["local.feedback"]
+
+[[python-verification.areas]]
+id = "require-local.feedback.negative"
+paths = ["."]
+checks = ["local.feedback.negative"]

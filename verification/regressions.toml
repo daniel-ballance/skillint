@@ -1,0 +1,6 @@
+[[case]]
+source = "src/skillint/_model.py"
+test = "tests/test_lint.py::test_hop_depth_boundary_allows_three_and_rejects_four"
+current = "HOP_MAX = 3"
+defect = "HOP_MAX = 4"
+failure = "hop depth 4 must be reported as skill.hop-depth"

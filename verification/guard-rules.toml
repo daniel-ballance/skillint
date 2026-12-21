@@ -1,0 +1,106 @@
+[python]
+history = "conventional"
+duplicate_lines = 10
+
+[python.ci]
+argv = ["bash", "scripts/check"]
+
+[[python.ci.equivalent]]
+source = "src/skillint/_links.py"
+fragment = 'raw.split("#", 1)'
+to = "2"
+reason = "Taking index zero before the first fragment delimiter gives the same string whether maxsplit is one or two"
+
+[python.rationale]
+composition = { source = "README.md", evidence = "The CLI and Python library run locally by default.", reason = "Library analysis and build modules must stay independent of the CLI entry point." }
+custom-rules = { source = "README.md", evidence = "scripts without running them.", reason = "Core rule and validation modules must remain pure static analyzers without spawning subprocesses or making network calls." }
+
+[[python.imports]]
+capability = "composition"
+source = "src/skillint/__init__.py"
+forbid = ["skillint.cli"]
+
+[[python.imports]]
+capability = "composition"
+source = "src/skillint/_build.py"
+forbid = ["skillint.cli"]
+
+[[python.imports]]
+capability = "composition"
+source = "src/skillint/_rules.py"
+forbid = ["skillint.cli"]
+
+[[python.imports]]
+capability = "custom-rules"
+source = "src/skillint/_rules.py"
+forbid = ["subprocess", "os", "socket", "urllib.request"]
+
+[[python.imports]]
+capability = "custom-rules"
+source = "src/skillint/_validate.py"
+forbid = ["subprocess", "os", "socket", "urllib.request"]
+
+[python.instructions]
+required = [
+    "./scripts/check",
+    "guard check . --base origin/main",
+    "guard verify . --base origin/main",
+    "untrusted",
+    "Escalate",
+]
+max_lines = 45
+
+[[python.terminal]]
+argv = ["uv", "run", "--quiet", "--locked", "skillint", "validate", "--summary", ".agents/skills/maintaining-skillint"]
+output = "Skills checked 1 | ERROR 0 | WARN 0 | INFO 0 | Shown 0"
+probe_delay_ms = 1200
+budget_ms = 2500
+
+[[python.terminal]]
+argv = ["uv", "run", "--quiet", "--locked", "skillint", "lint", "tests/fixtures/dev-only/dev-only"]
+exit = 1
+contains = "ERROR skill.unreachable"
+resize = [80, 24]
+timeout_ms = 5000
+
+[python.checks]
+boundaries = ["uv", "run", "--locked", "pytest", "-q", "tests/test_architecture.py", "-k", "boundaries or pure_modules"]
+examples = ["uv", "run", "--locked", "pytest", "-q", "tests/test_lint.py"]
+properties = ["uv", "run", "--locked", "pytest", "-q", "tests/verification/test_properties.py"]
+library = ["uv", "run", "--locked", "python", "-I", "verification/check_wheel.py", "library"]
+live = ["uv", "run", "--locked", "python", "-I", "verification/check_wheel.py", "cli"]
+
+[[python.probe]]
+capability = "boundaries"
+source = "src/skillint/_python.py"
+current = "import ast"
+defect = "import ast\nimport subprocess"
+failure = "_python.py must stay pure (load_skill is the single disk-read boundary)"
+
+[[python.probe]]
+capability = "examples"
+source = "src/skillint/_model.py"
+current = "{{id}} = 64"
+defect = "{{id}} = 63"
+failure = "64-character skill name must be accepted"
+
+[[python.probe]]
+capability = "properties"
+source = "src/skillint/_model.py"
+current = "{{id}} = 1024"
+defect = "{{id}} = 1023"
+failure = "valid generated descriptions up to 1024 chars must pass lint"
+
+[[python.probe]]
+capability = "library"
+source = "src/skillint/_targets.py"
+current = '"disable-model-invocation": frozenset({Target.PI, Target.CLAUDE_CODE}),'
+defect = '"disable-model-invocation": frozenset({Target.CLAUDE_CODE}),'
+failure = "installed library build_skill must lift disable-model-invocation for pi"
+
+[[python.probe]]
+capability = "live"
+source = "src/skillint/cli.py"
+current = '{Severity.ERROR: "error", Severity.WARN: "warning", Severity.INFO: "notice"}'
+defect = '{Severity.ERROR: "notice", Severity.WARN: "warning", Severity.INFO: "notice"}'
+failure = "installed skillint --format github must emit ::error annotations"

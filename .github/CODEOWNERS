@@ -1,0 +1,14 @@
+/.github/ @daniel-ballance
+/AGENTS.md @daniel-ballance
+/tests/acceptance/ @daniel-ballance
+/slop-guard.toml @daniel-ballance
+/waivers.toml @daniel-ballance
+/verification/ @daniel-ballance
+/scripts/ @daniel-ballance
+**/_shims/ @daniel-ballance
+pyproject.toml @daniel-ballance
+uv.lock @daniel-ballance
+package.json @daniel-ballance
+pnpm-lock.yaml @daniel-ballance
+package-lock.json @daniel-ballance
+poetry.lock @daniel-ballance

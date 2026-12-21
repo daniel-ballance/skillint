@@ -1,0 +1,82 @@
+name: Slop Guard
+on: [pull_request]
+permissions:
+  contents: read
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  SLOP_GUARD_PIN: "30e9291edb73f32c2e216a9455aa696c7a962a92"
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: daniel-ballance/slop-guard
+          ref: ${{ env.SLOP_GUARD_PIN }}
+          path: scanner
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.13.15"
+          enable-cache: false
+      - run: scanner/bin/guard python check candidate --base "$BASE_SHA"
+  execute-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: daniel-ballance/slop-guard
+          ref: ${{ env.SLOP_GUARD_PIN }}
+          path: scanner
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.13.15"
+          enable-cache: false
+      - name: Install tmux for terminal verification
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tmux
+      - run: scanner/bin/guard python verify candidate --base "$BASE_SHA" --full --receipt "$RUNNER_TEMP/python.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: guard-python
+          path: ${{ runner.temp }}/python.json
+          if-no-files-found: error
+  reconcile:
+    if: always()
+    needs: [static, execute-python]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: daniel-ballance/slop-guard
+          ref: ${{ env.SLOP_GUARD_PIN }}
+          path: scanner
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.13.15"
+          enable-cache: false
+      - run: test "$RESULTS" = success,success
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: guard-python
+          path: ${{ runner.temp }}
+      - run: scanner/bin/guard python evidence candidate --base "$BASE_SHA" --full --receipt "$RUNNER_TEMP/python.json"
