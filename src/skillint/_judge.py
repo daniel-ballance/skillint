@@ -421,7 +421,8 @@ def _skill_verdicts(
             reply = replies.get(ask.key)
             if not isinstance(reply, Answered):
                 continue
-            if any(key not in reply.answers for key in check.questions):
+            # A cached or returned answer of the wrong kind counts as no answer.
+            if not reply.fits(check.questions):
                 continue
             decision = verdict(check.signal(reply), check.threshold)
             if decision is Verdict.FLAG:

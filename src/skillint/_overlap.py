@@ -121,7 +121,7 @@ def _verify_asks(
         probabilities: dict[str, float] = {}
         for ask in asks:
             reply = replies.get(ask.key)
-            if not isinstance(reply, Answered) or check.rank_key not in reply.answers:
+            if not isinstance(reply, Answered) or not reply.fits(ask.questions):
                 continue
             offered = ask.questions[check.rank_key]
             options = offered.options if isinstance(offered, Choice) else {}
@@ -184,8 +184,8 @@ def overlap_verdicts(
         asker = next(subject for subject in subjects if subject.skill == key.skill)
         if asker.name is None:
             continue
-        for other_name in ask.questions:
-            if other_name not in reply.answers:
+        for other_name, question in ask.questions.items():
+            if not reply.fits({other_name: question}):
                 continue
             directed[(asker.name, other_name)] = reply.yes(other_name)
     best: dict[tuple[str, str], float] = {}
