@@ -171,6 +171,7 @@ class SkillFile:
     path: PurePosixPath
     text: str | None
     raw: bytes | None = None
+    executable: bool = False
 
 
 @dataclass(frozen=True, slots=True)

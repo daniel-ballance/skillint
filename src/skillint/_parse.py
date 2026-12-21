@@ -12,7 +12,9 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.constructor import DuplicateKeyError, RoundTripConstructor
 from ruamel.yaml.error import MarkedYAMLError, YAMLError
 from ruamel.yaml.mergevalue import MergeValue
-from ruamel.yaml.nodes import MappingNode
+from ruamel.yaml.nodes import MappingNode, ScalarNode
+from ruamel.yaml.representer import SafeRepresenter
+from ruamel.yaml.resolver import VersionedResolver
 
 from skillint._lines import split_lines
 from skillint._model import (
@@ -106,6 +108,7 @@ def _read_file(path: Path, relative: PurePosixPath) -> SkillFile:
         return SkillFile(relative, None)
     try:
         with open(path, "rb", opener=_open_regular) as stream:
+            executable = bool(os.fstat(stream.fileno()).st_mode & 0o111)
             data = stream.read()
     except OSError:
         return SkillFile(relative, None)
@@ -113,7 +116,7 @@ def _read_file(path: Path, relative: PurePosixPath) -> SkillFile:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = None
-    return SkillFile(relative, text, data)
+    return SkillFile(relative, text, data, executable)
 
 
 def _open_regular(path: str, flags: int) -> int:
@@ -128,11 +131,32 @@ def _open_regular(path: str, flags: int) -> int:
     return fd
 
 
+_STRING_TAG = "tag:yaml.org,2002:str"
+_YAML_1_1 = VersionedResolver(version=(1, 1))
+
+
+class _PortableRepresenter(SafeRepresenter):
+    """Quote strings that an older parser would read as another type."""
+
+
+def _represent_text(representer: SafeRepresenter, data: str) -> ScalarNode:
+    # Hosts read frontmatter with YAML 1.1 parsers too, where a plain `no` or `on` is a boolean.
+    if _YAML_1_1.resolve(ScalarNode, data, (True, False)) != _STRING_TAG:
+        return representer.represent_scalar(_STRING_TAG, data, style="'")
+    return representer.represent_str(data)
+
+
+_PortableRepresenter.add_representer(str, _represent_text)
+
+
 def dump_frontmatter(fields: dict[str, object]) -> str:
     # ruamel defaults to YAML 1.2. Setting version explicitly emits a directive.
     yaml = YAML(typ="safe", pure=True)
+    yaml.Representer = _PortableRepresenter
     yaml.default_flow_style = False
     yaml.sort_base_mapping_type_on_output = False
+    # Keep each value on one line. Some hosts read frontmatter line by line.
+    yaml.width = 1 << 20
     with StringIO() as output:
         yaml.dump(fields, output)
         return f"---\n{output.getvalue()}---\n"

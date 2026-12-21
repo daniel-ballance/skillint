@@ -231,6 +231,11 @@ Codex use sibling links for skills built together. Upload hosts and links to
 skills outside the build use name-based references. Root legal files and binary
 assets retain their original bytes.
 
+The written frontmatter starts with `name` and `description`, keeps each value on
+one line, and quotes any string that a YAML 1.1 parser would read as another type,
+such as `no`, `on` or `2024-01-01`. A file that is executable in the source is
+executable in the output.
+
 ## Read the output
 
 Text is the default. Each line is `SEVERITY rule-id skill/path[:line[:column]] message`.
