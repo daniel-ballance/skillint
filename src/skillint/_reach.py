@@ -6,6 +6,7 @@ import string
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
+from textwrap import dedent
 
 import mdurl
 
@@ -42,6 +43,9 @@ _PUNCT = frozenset(".,;:!")
 _PLACEHOLDER_CLOSERS = ">}"
 _CLOSERS = frozenset(" \t\n\r)]>'\"`")
 _MULTI_LETTER_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
+_PYTHON_FENCE = re.compile(
+    r"^[ \t]*```[ \t]*(?:python3?|py)\b[^\n]*\n(.*?)^[ \t]*```", re.DOTALL | re.MULTILINE
+)
 _DEV_DIRECTORIES = frozenset({"test", "tests", "__tests__", "evals"})
 _DEV_MARKERS = frozenset({"test", "spec"})
 # Written for people browsing the repository. The agent starts at SKILL.md.
@@ -87,9 +91,9 @@ def analyze(skill: Skill, *, codex: bool = True) -> SkillAnalysis:
     slashes = backslash_mentions(skill)
     imports = frozendict(
         {
-            path: python_imports(file.text)
+            path: found
             for path, file in files.items()
-            if path.suffix == ".py" and file.text is not None
+            if file.text is not None and (found := _imports(path, file.text)) is not None
         }
     )
     edges, mentions = _edges(skill, files, by_source, slashes, imports)
@@ -108,6 +112,19 @@ def analyze(skill: Skill, *, codex: bool = True) -> SkillAnalysis:
         links,
         host,
     )
+
+
+def _imports(path: PurePosixPath, text: str) -> tuple[PythonImport, ...] | None:
+    if path.suffix == ".py":
+        return python_imports(text)
+    if path.suffix in MARKDOWN_SUFFIXES and "```" in text:
+        # A Python example in a document shows which bundled modules to import.
+        return tuple(
+            item
+            for block in _PYTHON_FENCE.finditer(text)
+            for item in python_imports(dedent(block[1]))
+        )
+    return None
 
 
 def _classified_links(
@@ -237,10 +254,14 @@ def _edges(
         if file.text is None:
             continue
         for item in imports.get(source, ()):
-            if "." not in item.module:
-                sibling = source.with_name(f"{item.module}.py")
-                if sibling in files:
-                    add(source, sibling)
+            for target in _import_targets(source, item, files, directories):
+                add(source, target)
+        if source.suffix == ".py":
+            # A module needs the marker of each package it lives in.
+            for parent in (source.parent, *source.parent.parents):
+                marker = parent / "__init__.py"
+                if marker in files:
+                    add(source, marker)
         for target in files:
             # Every literal spelling contains the basename. Links and imports
             # are resolved separately and can use different spellings.
@@ -269,6 +290,59 @@ def _edges(
                 if _under(outcome.target, target):
                     add(source, target)
     return tuple(found), tuple(mentions)
+
+
+def _import_targets(
+    source: PurePosixPath,
+    item: PythonImport,
+    files: dict[PurePosixPath, SkillFile],
+    directories: tuple[PurePosixPath, ...],
+) -> tuple[PurePosixPath, ...]:
+    """Resolve an import to bundled modules, without running anything."""
+    here = source.parent
+    if item.level:
+        climb = item.level - 1
+        if climb > len(here.parts):
+            return ()
+        bases: tuple[PurePosixPath, ...] = (PurePosixPath(*here.parts[: len(here.parts) - climb]),)
+    else:
+        # A script sees its own directory first. A parent directory answers when the
+        # skill runs modules from its root, as `python -m scripts.tool` does.
+        bases = (here, *here.parents)
+    parts = tuple(item.module.split("."))
+    for base in bases:
+        found = _module_files(base, parts, item.names, files, directories)
+        if found:
+            return found
+    return ()
+
+
+def _module_files(
+    base: PurePosixPath,
+    parts: tuple[str, ...],
+    names: tuple[str, ...],
+    files: dict[PurePosixPath, SkillFile],
+    directories: tuple[PurePosixPath, ...],
+) -> tuple[PurePosixPath, ...]:
+    found: list[PurePosixPath] = []
+    directory = base
+    for index, part in enumerate(parts):
+        module = directory / f"{part}.py"
+        if index == len(parts) - 1 and module in files:
+            return (*found, module)
+        package = directory / part
+        marker = package / "__init__.py"
+        if marker in files:
+            found.append(marker)
+        elif package not in directories:
+            return ()
+        directory = package
+    # The import stopped at a package, so each imported name may be a module in it.
+    for name in names:
+        for candidate in (directory / f"{name}.py", directory / name / "__init__.py"):
+            if candidate in files:
+                found.append(candidate)
+    return tuple(found)
 
 
 def _directories(files: dict[PurePosixPath, SkillFile]) -> tuple[PurePosixPath, ...]:
@@ -307,10 +381,13 @@ def _directory_spellings(
     directory_name: str,
 ) -> tuple[str, ...]:
     root = f"{directory.as_posix()}/"
-    found = [root, f"./{root}"]
+    # A leading `./` or `../` marks a path, so those spellings need no trailing slash.
+    found = [root, f"./{root}", f"./{directory.as_posix()}"]
     relative = _source_relative(source, directory)
     if relative is not None:
         found.append(f"{relative}/")
+        if relative.startswith("../"):
+            found.append(relative)
     found.extend(_self_spellings(source, root, directory_name))
     return tuple(dict.fromkeys(found))
 

@@ -14,7 +14,7 @@ from skillint._model import (
     is_legal_root,
 )
 from skillint._reach import SkillAnalysis
-from skillint._targets import HOST_KEYS, Target, host_value, ships, uses_sibling
+from skillint._targets import BOOLEAN_KEYS, HOST_KEYS, Target, host_value, ships, uses_sibling
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +89,7 @@ def check_settings(skill: Skill, targets: tuple[Target, ...]) -> Iterable[Diagno
             )
         if not supported:
             continue
-        if key in {"user-invocable", "disable-model-invocation"}:
+        if key in BOOLEAN_KEYS:
             if isinstance(setting.value, str):
                 yield finding(
                     "target.boolean",

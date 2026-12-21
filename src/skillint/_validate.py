@@ -21,8 +21,8 @@ from skillint._reach import SkillAnalysis
 
 _QUOTED_SPAN = re.compile(r"`[^`]*`|\"[^\"]*\"|(?<![A-Za-z0-9])'[^']*'(?![A-Za-z0-9])")
 _TRIGGER = re.compile(
-    r"\b(?:when|whenever|trigger)\b"
-    r"|\buse\s+(?:for|to|on|if)\b"
+    r"\b(?:when|whenever|triggers?|triggered)\b"
+    r"|\buse\s+(?:(?:this|the)\s+skill\s+|it\s+)?(?:for|to|on|if)\b"
     r"|\bif\s+the\s+user\b"
     r"|\bapply\s+(?:to|before|after|during)\b",
     re.IGNORECASE,
@@ -41,10 +41,17 @@ _TOC_HEAD = 40
 _TOC_ANCHORS = 3
 _TOKEN_LIMIT = 5000
 _MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december"
+# A four-digit quantity such as "by 2000 tokens" is not a year.
+_UNITS = (
+    "tokens?|lines?|characters?|chars?|bytes?|kb|mb|gb|words?|ms|milliseconds?|seconds?"
+    "|px|pixels?|points?|items?|rows?|columns?|records?|files?|entries|steps?|iterations?"
+    "|requests?|users?|percent|times|units?|dollars?|usd|eur"
+)
 _DATED = re.compile(
     rf"\b(?:before|after|until|since|as of|by)\s+"
     rf"(?:(?:{_MONTHS})\s+(?:\d{{1,2}},?\s+)?)?"
-    rf"(?:19|20)\d{{2}}\b",
+    rf"(?:19|20)\d{{2}}\b"
+    rf"(?!\s*(?:%|x\b|(?:{_UNITS})\b))",
     re.IGNORECASE,
 )
 _GENERIC_NAMES = frozenset(
@@ -66,9 +73,28 @@ _GENERIC_NAMES = frozenset(
     }
 )
 _APOSTROPHE = "['’]"
+# "Phase I" and "Type I" count in Roman numerals, and "I/O" is not a pronoun.
+_NUMBERED = (
+    "Phase",
+    "Type",
+    "Part",
+    "Stage",
+    "Class",
+    "Tier",
+    "Level",
+    "Grade",
+    "Category",
+    "Section",
+    "Chapter",
+    "Volume",
+    "Appendix",
+    "Schedule",
+    "Title",
+)
+_NOT_NUMERAL = "".join(rf"(?<!{noun} )(?<!{noun.lower()} )" for noun in _NUMBERED)
 _PERSON = re.compile(
-    rf"(?<![\w-])(?:"
-    rf"I{_APOSTROPHE}m|I{_APOSTROPHE}ll|I{_APOSTROPHE}ve|I"
+    rf"(?<![\w/-])(?:"
+    rf"I{_APOSTROPHE}m|I{_APOSTROPHE}ll|I{_APOSTROPHE}ve|{_NOT_NUMERAL}I(?!/)"
     rf"|(?i:me|my|we|our|you|your)"
     rf")(?![\w-])"
 )
@@ -328,7 +354,9 @@ _RUN_CUE = re.compile(
 
 _EVALS_PATH = PurePosixPath("evals/evals.json")
 _EVAL_TOP_KEYS = frozenset({"skill_name", "evals"})
-_EVAL_CASE_KEYS = frozenset({"id", "prompt", "expected_output", "files", "assertions"})
+# Anthropic's skill-creator writes `expectations` where agentskills.io writes `assertions`.
+_EVAL_LISTS = ("files", "assertions", "expectations")
+_EVAL_CASE_KEYS = frozenset({"id", "prompt", "expected_output", *_EVAL_LISTS})
 _EVAL_REQUIRED = frozenset({"id", "prompt", "expected_output"})
 
 
@@ -342,8 +370,9 @@ def evals(skill: Skill) -> tuple[Finding, ...]:
         data = json.loads(file.text)
     except json.JSONDecodeError:
         return (_evals_finding("evals/evals.json is not valid JSON"),)
-    if not _evals_schema(data):
-        return (_evals_finding("evals/evals.json does not match the eval schema"),)
+    problem = _evals_problem(data)
+    if problem is not None:
+        return (_evals_finding(f"evals/evals.json does not match the eval schema: {problem}"),)
     found: list[Finding] = []
     cases = data["evals"]
     if len(cases) < 3:
@@ -369,22 +398,50 @@ def _evals_finding(message: str) -> Finding:
     return Finding(message, _EVALS_PATH.as_posix())
 
 
-def _evals_schema(data: object) -> bool:
-    if not isinstance(data, dict) or set(data) != _EVAL_TOP_KEYS:
-        return False
-    if not isinstance(data["skill_name"], str) or not isinstance(data["evals"], list):
-        return False
-    return all(_eval_case(item) for item in data["evals"])
+def _evals_problem(data: object) -> str | None:
+    if not isinstance(data, dict):
+        return "the top level must be an object"
+    problem = _key_problem(set(data), _EVAL_TOP_KEYS, _EVAL_TOP_KEYS)
+    if problem is not None:
+        return problem
+    if not isinstance(data["skill_name"], str):
+        return "skill_name must be a string"
+    if not isinstance(data["evals"], list):
+        return "evals must be a list"
+    for number, item in enumerate(data["evals"], start=1):
+        problem = _case_problem(item)
+        if problem is not None:
+            return f"case {number}: {problem}"
+    return None
 
 
-def _eval_case(item: object) -> bool:
-    if not isinstance(item, dict) or not _EVAL_REQUIRED <= set(item) <= _EVAL_CASE_KEYS:
-        return False
+def _key_problem(
+    found: set[object], required: frozenset[str], allowed: frozenset[str]
+) -> str | None:
+    missing = sorted(required - found)
+    if missing:
+        return f"missing key '{missing[0]}'"
+    unknown = sorted(str(key) for key in found - allowed)
+    if unknown:
+        return f"unknown key '{unknown[0]}'"
+    return None
+
+
+def _case_problem(item: object) -> str | None:
+    if not isinstance(item, dict):
+        return "must be an object"
+    problem = _key_problem(set(item), _EVAL_REQUIRED, _EVAL_CASE_KEYS)
+    if problem is not None:
+        return problem
     if isinstance(item["id"], bool) or not isinstance(item["id"], (str, int)):
-        return False
-    if not isinstance(item["prompt"], str) or not isinstance(item["expected_output"], str):
-        return False
-    return all(_string_list(item[key]) for key in ("files", "assertions") if key in item)
+        return "id must be a string or an integer"
+    for key in ("prompt", "expected_output"):
+        if not isinstance(item[key], str):
+            return f"{key} must be a string"
+    for key in _EVAL_LISTS:
+        if key in item and not _string_list(item[key]):
+            return f"{key} must be a list of strings"
+    return None
 
 
 def _string_list(value: object) -> bool:
@@ -464,6 +521,7 @@ def script_dependencies(skill: Skill, analysis: SkillAnalysis) -> tuple[Finding,
     texts = [_body_text(skill), _compatibility_text(skill)]
     declared, python_declared = _declared_names(skill, analysis)
     found: list[Finding] = []
+    undocumented: dict[tuple[bool, str], tuple[tuple[str, int, int], set[str]]] = {}
     for file in skill.files:
         if file.path in graph.dev_only or file.text is None:
             continue
@@ -490,14 +548,21 @@ def script_dependencies(skill: Skill, analysis: SkillAnalysis) -> tuple[Finding,
                 continue
             if _documented(name, texts, file_declared, python=python):
                 continue
-            found.append(
-                Finding(
-                    f"imports '{name}', which is not documented",
-                    file.path.as_posix(),
-                    line,
-                    column,
-                )
+            first, others = undocumented.setdefault(
+                (python, name), ((file.path.as_posix(), line, column), set())
             )
+            if first[0] != file.path.as_posix():
+                others.add(file.path.as_posix())
+    # One finding per package, at its first import, however many files import it.
+    for (_, name), ((path, line, column), others) in undocumented.items():
+        more = ""
+        if others:
+            more = (
+                f"; {len(others)} more {'file imports' if len(others) == 1 else 'files import'} it"
+            )
+        found.append(
+            Finding(f"imports '{name}', which is not documented{more}", path, line, column)
+        )
     return tuple(found)
 
 
@@ -577,10 +642,33 @@ def _normalize_package(name: str) -> str:
     return _PACKAGE_SEPARATOR.sub("-", name).lower()
 
 
+# Package names that are also everyday words. "Handle user requests" documents nothing.
+_PROSE_WORDS = frozenset(
+    """
+    arrow attr bottle chalk click colors commander debug express fabric fire flask future
+    git glob got invoke magic marked mock moment nose once open ora request requests rich
+    serial sh sharp six
+    """.split()
+)
+_DEPENDENCY_CUE = re.compile(
+    r"\b(?:pip|uv|npm|pnpm|yarn|bun|install\w*|requires?|required|depend\w*|packages?"
+    r"|librar(?:y|ies)|modules?|import\w*|uses|using)\b",
+    re.IGNORECASE,
+)
+
+
 def _named(text: str, name: str, *, python: bool) -> bool:
     spelling = r"[-_.]+".join(map(re.escape, name.split("-"))) if python else re.escape(name)
-    pattern = rf"(?<![A-Za-z0-9_@]){spelling}(?![A-Za-z0-9_-])"
-    return re.search(pattern, text, re.IGNORECASE) is not None
+    pattern = re.compile(rf"(?<![A-Za-z0-9_@]){spelling}(?![A-Za-z0-9_-])", re.IGNORECASE)
+    if name not in _PROSE_WORDS:
+        return pattern.search(text) is not None
+    # An everyday word names a package only in code or beside a word about dependencies.
+    for line in split_lines(text):
+        for match in pattern.finditer(line):
+            in_code = line[: match.start()].count("`") % 2 == 1
+            if in_code or _DEPENDENCY_CUE.search(line):
+                return True
+    return False
 
 
 def _body_text(skill: Skill) -> str:

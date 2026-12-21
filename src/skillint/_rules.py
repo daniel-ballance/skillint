@@ -239,10 +239,21 @@ def _body_lines(skill: Skill) -> tuple[Finding, ...]:
     )
 
 
+# Files an agent reads as instructions or code. Data, markup and schema files are exempt.
+_READ_SUFFIXES = frozenset(
+    """
+    .md .markdown .txt .rst .py .sh .bash .zsh .ps1 .js .mjs .cjs .jsx .ts .mts .cts .tsx
+    .rb .pl .php .lua .go .rs
+    """.split()
+) | {""}
+
+
 def _text_lines(skill: Skill) -> tuple[Finding, ...]:
     found: list[Finding] = []
     for file in skill.files:
         if file.path == SKILL_MD or file.text is None or is_legal_root(file.path):
+            continue
+        if file.path.suffix.lower() not in _READ_SUFFIXES:
             continue
         if len(split_lines(file.text)) <= TEXT_LINE_MAX:
             continue
@@ -262,6 +273,9 @@ def _hop_depth(skill: Skill, analysis: SkillAnalysis) -> tuple[Finding, ...]:
     found: list[Finding] = []
     for path, hop in graph.hops.items():
         if hop <= HOP_MAX or path in graph.dev_only:
+            continue
+        if path.suffix == ".py":
+            # An import chain is not reading depth. The interpreter follows it, not the agent.
             continue
         found.append(
             Finding(

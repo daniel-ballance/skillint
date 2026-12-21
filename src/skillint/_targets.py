@@ -18,12 +18,26 @@ class Target(StrEnum):
 
 
 SIBLING_HOSTS = frozenset({Target.PI, Target.CLAUDE_CODE, Target.CODEX})
+_CLAUDE_CODE_KEYS = (
+    "argument-hint",
+    "arguments",
+    "when_to_use",
+    "user-invocable",
+    "disallowed-tools",
+    "model",
+    "effort",
+    "context",
+    "agent",
+    "background",
+    "hooks",
+    "paths",
+    "shell",
+)
+# Keys a host reads as booleans. In metadata they are the strings "true" and "false".
+BOOLEAN_KEYS = frozenset({"user-invocable", "disable-model-invocation", "background"})
 HOST_KEYS = {
     "disable-model-invocation": frozenset({Target.PI, Target.CLAUDE_CODE}),
-    **{
-        key: frozenset({Target.CLAUDE_CODE})
-        for key in ("argument-hint", "user-invocable", "model", "context", "agent", "hooks")
-    },
+    **{key: frozenset({Target.CLAUDE_CODE}) for key in _CLAUDE_CODE_KEYS},
 }
 
 
@@ -57,7 +71,7 @@ def _reject_json_constant(value: str) -> None:
 
 
 def host_value(key: str, value: str) -> object:
-    if key in {"user-invocable", "disable-model-invocation"} and value in {"true", "false"}:
+    if key in BOOLEAN_KEYS and value in {"true", "false"}:
         return value == "true"
     if key == "hooks":
         try:

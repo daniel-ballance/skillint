@@ -1,0 +1,29 @@
+name: Corpus
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  corpus:
+    # Shows how a rule change lands on real skills. The corpus is read, never run.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: false
+          version-file: pyproject.toml
+      - name: Install locked dependencies
+        run: uv sync --locked --group dev
+      - name: Compare the rule tally with the baseline
+        run: uv run python benchmarks/corpus.py

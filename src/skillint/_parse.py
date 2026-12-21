@@ -218,7 +218,7 @@ def parse_yaml_mapping(text: str, *, first_line: int, label: str) -> Frontmatter
     except DuplicateKeyError as error:
         return _marked(error, f"duplicate {label} key", first_line)
     except MarkedYAMLError as error:
-        return _marked(error, f"{label} YAML is invalid", first_line)
+        return _marked(error, f"{label} YAML is invalid{_reason(error)}", first_line)
     except (
         YAMLError,
         AssertionError,
@@ -236,6 +236,17 @@ def parse_yaml_mapping(text: str, *, first_line: int, label: str) -> Frontmatter
         return Frontmatter(1, _fields(data, constructor.merge_positions, first_line))
     except RecursionError:
         return YamlError(first_line, 1, f"{label} YAML nesting is too deep")
+
+
+def _reason(error: MarkedYAMLError) -> str:
+    problem = error.problem
+    if not isinstance(problem, str) or not problem.strip():
+        return ""
+    reason = f": {' '.join(problem.split())}"
+    if "mapping values are not allowed" in problem:
+        # By far the most common cause is a description that holds a colon.
+        reason += '. Quote a value that contains ": "'
+    return reason
 
 
 def _marked(error: MarkedYAMLError, message: str, first_line: int) -> YamlError:

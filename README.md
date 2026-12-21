@@ -108,6 +108,10 @@ uv run skillint --version
 The check script runs Ruff, type checks and tests with and without optional
 dependencies. Leave `TYPESAFE_API_KEY` unset to skip the live judge test.
 
+After changing a rule, run `uv run python benchmarks/corpus.py`. It fetches a pinned
+public skills repository into `.corpus/` and compares the rule tally with
+`benchmarks/corpus-baseline.json`, so the effect on real skills is visible in review.
+
 ## License
 
 [MIT](LICENSE) © 2026 daniel-ballance
