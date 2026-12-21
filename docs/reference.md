@@ -362,6 +362,10 @@ temporary directory. A `.pymarkdown` file or a `[tool.pymarkdown]` table where y
 the linter does not change the results. For `SKILL.md`, the scan covers only the body
 after the frontmatter, and line numbers point at the original file.
 
+The command line runs up to eight scan processes, one per CPU, and checks the
+skills of a collection in parallel. The output does not depend on the number of
+processes. A library caller gets one scan process.
+
 Each pymarkdown rule id appears as `markdown.MDxxx`:
 
 - `WARN` for rules that change what a reader sees: MD011, MD018, MD020, MD037, MD042,

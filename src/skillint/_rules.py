@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum, auto
 
 from skillint._lines import split_lines
 from skillint._links import BrokenLink, CrossSkillLink, OutsideLink
-from skillint._markdown import scan_markdown
+from skillint._markdown import scan_markdown, worker_limit
 from skillint._model import (
     ALLOWED_DIR_NAMES,
     BODY_LINE_MAX,
@@ -816,6 +817,26 @@ def check_skill(
             )
         )
     return report, analysis
+
+
+def check_skills(
+    skills: Sequence[Skill],
+    *,
+    validate: bool,
+    targets: tuple[Target, ...],
+    available: frozenset[str],
+) -> list[tuple[Report, SkillAnalysis]]:
+    """Check each skill, in parallel when Markdown scans may use more than one worker."""
+
+    def check(skill: Skill) -> tuple[Report, SkillAnalysis]:
+        return check_skill(skill, validate=validate, targets=targets, available=available)
+
+    # Most of a run is spent waiting on Markdown scans, which run in child processes.
+    workers = min(len(skills), worker_limit())
+    if workers < 2:
+        return [check(skill) for skill in skills]
+    with ThreadPoolExecutor(workers) as threads:
+        return list(threads.map(check, skills))
 
 
 def validate_collection(skills: Sequence[Skill]) -> Report:

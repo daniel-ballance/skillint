@@ -14,13 +14,14 @@ from skillint._build import build_collection, write_build
 from skillint._config import find_config, load_config
 from skillint._explain import Explanation, explain
 from skillint._ignore import Ignores, check_patterns
+from skillint._markdown import markdown_workers
 from skillint._model import Diagnostic, Report, Severity, Skill, UsageError
 from skillint._targets import Target
 
 if TYPE_CHECKING:
     from skillint._judge import Oracle
 from skillint._parse import check_skill_path, load_skill, scan_error
-from skillint._rules import check_skill, rule_ids, validate_collection
+from skillint._rules import check_skills, rule_ids, validate_collection
 
 _OUTPUT = (
     "[--format text|json] [--summary] [--min-severity info|warn|error] "
@@ -68,6 +69,8 @@ def run(argv: Sequence[str] | None = None, *, oracle: Oracle | None = None) -> i
         if args is None:
             return 0
         skills = _load_skills(args.paths)
+        # A command line run may use every core. A library caller keeps one child.
+        markdown_workers()
         if args.command == "build":
             report = _build_report(skills, args)
             explanations = []
@@ -294,10 +297,10 @@ def _report(
     diagnostics: list[Diagnostic] = []
     explanations: list[Explanation] = []
     available = frozenset(skill.directory_name for skill in skills)
-    for skill in skills:
-        report, analysis = check_skill(
-            skill, validate=args.command == "validate", targets=args.targets, available=available
-        )
+    checked = check_skills(
+        skills, validate=args.command == "validate", targets=args.targets, available=available
+    )
+    for skill, (report, analysis) in zip(skills, checked, strict=True):
         diagnostics.extend(report.diagnostics)
         if args.explain:
             explanations.extend(explain(skill, analysis, args.targets))
