@@ -59,9 +59,13 @@ source tree. Rebuilding replaces each generated skill directory.
 
 Skillint applies stricter conventions than the base specification, including
 ASCII frontmatter, a fixed set of keys and reachability checks. Put host-specific
-settings under `metadata`. Run targeted validation before building to catch
-settings a host drops and links that lose their destination during conversion.
-The checks model local packaging and cannot guarantee acceptance by an upload service.
+settings under `metadata`. Run targeted validation to catch settings a host drops
+and links that lose their destination during conversion. `build` runs the same
+checks for the hosts it writes. The checks model local packaging and cannot
+guarantee acceptance by an upload service.
+
+Turn off a rule that does not suit your skills with `--ignore 'markdown.*'` or an
+`ignore` list in `skillint.toml`. See [ignoring rules](docs/reference.md#ignore-a-rule).
 
 ## Use in CI or an agent loop
 

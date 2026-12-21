@@ -13,7 +13,8 @@ The linter has two sources of rules:
 - The agentskills.io specification. For example, `name` must equal the directory name
   and `description` must be at most 1024 characters.
 - Skillint's stricter rules. Every field is ASCII only, every file must be reachable
-  from `SKILL.md`, and only a fixed set of frontmatter keys is allowed.
+  from `SKILL.md`, and only a fixed set of frontmatter keys is allowed. You can
+  [ignore a rule](#ignore-a-rule) that does not suit your skills.
 
 Each diagnostic has one of three severities:
 
@@ -95,6 +96,35 @@ empty `skill` and `path` fields. Rerun on the whole collection to catch name
 collisions. On exit 2, read stderr and correct the invocation or directory access.
 When using Jev, keep `info` visible to see `judge.skipped`.
 
+## Ignore a rule
+
+Pass `--ignore` with a rule id or a pattern. Repeat the flag or separate ids with commas.
+
+```sh
+uv run skillint validate --ignore 'markdown.*' --ignore skill.ascii,skill.name-reserved PATH...
+```
+
+For settings that stay with the repository, write `skillint.toml`. Skillint reads the
+nearest one, searching from the working directory upward. A `[tool.skillint]` table
+in `pyproject.toml` holds the same keys. `--config FILE` names a file instead.
+
+```toml
+ignore = ["markdown.*"]
+
+[per-skill-ignores]
+claude-api = ["skill.name-reserved", "skill.body-lines"]
+```
+
+`per-skill-ignores` is keyed by the skill's directory name. Patterns use shell
+wildcards and match the whole rule id. A pattern that matches no rule is a usage
+error, so a typo cannot pass in silence. An ignored finding is not printed, not
+counted in the summary and does not change the exit code.
+
+`build` honours the same settings, with one limit. It still reports and stops on
+the rules that describe what it has to read: `skill.skill-md-exists`,
+`skill.frontmatter`, `skill.dir-name`, `skill.unknown-key`, the frontmatter field
+rules such as `skill.name` and `skill.metadata`, and every `codex.` and `build.` rule.
+
 ## Host validation and file explanations
 
 ```sh
@@ -128,8 +158,8 @@ instructions into the current skill or describe the section in prose.
 The [Claude Code checks](https://code.claude.com/docs/en/skills#frontmatter-reference)
 inspect configuration without executing hooks or verifying installed agents.
 Desktop checks model the local build's transformations. They cannot establish
-whether an upload will be accepted. Run targeted validation as a separate CI
-step before `build` to enforce these checks.
+whether an upload will be accepted. `build` runs these checks for the targets it
+writes, and an `ERROR` stops it.
 
 In Python use `lint_skill(skill, targets=[Target.PI, Target.CLAUDE_CODE],
 available_skills=["arena"])`. The available names describe other skills
@@ -137,9 +167,9 @@ installed beside this one. `codex=True` remains a shortcut for selecting Codex.
 
 ### Codex manifest
 
-All targeted checks recognize the optional [Codex manifest](https://developers.openai.com/codex/skills/)
-at `agents/openai.yaml`, just as the builder does. This allows a shared source
-tree to contain Codex-only files when checking another host.
+Every check recognizes the optional [Codex manifest](https://developers.openai.com/codex/skills/)
+at `agents/openai.yaml`, with or without a target, just as the builder does. This
+allows a shared source tree to contain Codex-only files when checking another host.
 
 | Rule | Severity | What to fix |
 | --- | --- | --- |
@@ -178,8 +208,16 @@ uv run skillint build --out dist --target pi --target claude-code --format json 
 The default target is `all`, which selects `pi`, `claude-code`, `claude-desktop`,
 `chatgpt-desktop`, and `codex`. Repeat `--target` to select multiple hosts.
 Variants are written to `<out>/<target>/<skill-name>/`. Rebuilding replaces
-each emitted skill directory. A lint or build error anywhere in the input
-prevents the run from writing output. Duplicate skill names are build errors.
+each emitted skill directory. A lint, target or build error anywhere in the input
+prevents the run from writing output. Build runs the lint rules and the
+[target checks](#host-validation-and-file-explanations) for the hosts it writes.
+
+| Rule | Severity | Meaning |
+| --- | --- | --- |
+| `build.duplicate-name` | ERROR | Two skills in the build declare the same `name`, so they would share an output directory. |
+| `build.unreadable-file` | ERROR | A file that ships could not be read as a regular file, such as a symlink. |
+| `build.link-span` | ERROR | A link that needs rewriting could not be located in its source file. |
+| `build.output` | ERROR | The output directory overlaps a source skill, crosses a symlink or could not be written. |
 
 Build checks any Codex manifest once for the source collection, even when
 selecting a different host. Invalid manifests block publication. Codex receives
@@ -254,14 +292,21 @@ its path or directly imports it as a sibling Python module.
 - A path inside a URL does not count, so `https://example.com/scripts/run.py` reaches
   nothing.
 - The frontmatter `license` value reaches the file it names, such as `LICENSE.txt`.
-- Dotfiles and `__pycache__` files ship with the skill, so the rule applies to them.
-  Symlinks are never followed.
+- Version control, operating system and interpreter leftovers are not part of a
+  skill. Skillint skips `.git`, `.hg`, `.svn`, `__pycache__`, `.pytest_cache`,
+  `.ruff_cache` and `.mypy_cache` directories, and `.DS_Store`, `Thumbs.db`,
+  `desktop.ini`, `.gitignore`, `.gitattributes`, `.gitkeep`, `.gitmodules`, `*.pyc`
+  and `*.pyo` files. They are not linted and not built.
+- Other dotfiles ship with the skill, so the rule applies to them.
+  Symlinks inside a skill are never followed.
 
 `SKILL.md` is hop 0. A file is one hop further than the nearest file that mentions it.
 `skill.hop-depth` warns when a file is more than 3 hops from `SKILL.md`.
 
 A Markdown file with a `.md` or `.markdown` suffix is never a dev-only candidate,
-except under `evals/`. `evals` is a dev-only directory, with `tests`, `test`, and
+except under `evals/` and except a root `README.md` or `CHANGELOG.md`, which are
+written for people browsing the repository. A root `README`, `README.txt` and
+`README.rst` are candidates too. `evals` is a dev-only directory, with `tests`, `test`, and
 `__tests__`. A file reachable from `SKILL.md` is never dev-only, whatever its name.
 The dev-only set is candidates not reachable from `SKILL.md`, plus every file
 reachable from a dev-only file but not from `SKILL.md`. Those files are exempt from
@@ -303,9 +348,9 @@ stays off until someone lists it.
 
 ## License files are exempt
 
-Root-level `LICENSE.md`, `LICENSE.txt`, `COPYRIGHT.md`, and `COPYRIGHT.txt` are exempt
-from `skill.text-lines`, `skill.file-location`, `skill.unreachable`, and Markdown
-hygiene.
+Root-level `LICENSE`, `COPYRIGHT`, and `NOTICE` files, with no suffix or with `.md`
+or `.txt`, are exempt from `skill.text-lines`, `skill.file-location`,
+`skill.unreachable`, and Markdown hygiene.
 
 ## Rule reference
 
@@ -316,12 +361,13 @@ hygiene.
 | `skill.dir-name` | ERROR | The directory name matches `^[a-z0-9]+(-[a-z0-9]+)*$` and is at most 64 characters. |
 | `skill.name` | ERROR | `name` is present, an ASCII string of at most 64 characters, matches the directory-name pattern, and equals the directory name. |
 | `skill.name-reserved` | ERROR | `name` must not contain `anthropic` or `claude`. |
-| `skill.description` | ERROR | `description` is present, a non-empty ASCII string, and at most 1024 characters. |
+| `skill.description` | ERROR | `description` is present, a non-empty string, and at most 1024 characters. |
 | `skill.description-xml` | ERROR | `description` must not contain an XML tag. |
-| `skill.compatibility` | ERROR | If present, `compatibility` is a non-empty ASCII string of at most 500 characters. |
-| `skill.license` | ERROR | If present, `license` is a non-empty ASCII string. |
-| `skill.allowed-tools` | ERROR | If present, `allowed-tools` is a non-empty ASCII string of space-separated tools, not a YAML list. |
-| `skill.metadata` | ERROR | If present, `metadata` is a mapping of ASCII string keys to ASCII string values. |
+| `skill.compatibility` | ERROR | If present, `compatibility` is a non-empty string of at most 500 characters. |
+| `skill.license` | ERROR | If present, `license` is a non-empty string. |
+| `skill.allowed-tools` | ERROR | If present, `allowed-tools` is a non-empty string of space-separated tools, not a YAML list. |
+| `skill.metadata` | ERROR | If present, `metadata` is a mapping of string keys to string values. |
+| `skill.ascii` | ERROR | `description`, `compatibility`, `license`, `allowed-tools`, and every `metadata` key and value are ASCII. The message names the first character outside ASCII, such as an em dash. |
 | `skill.disable-model-invocation` | ERROR | If present, `disable-model-invocation` is `true` or `false`. |
 | `skill.unknown-key` | ERROR | The frontmatter has no top-level key outside the seven allowed keys. |
 | `skill.body-empty` | WARN | `SKILL.md` has a non-empty body after the frontmatter. |
@@ -333,7 +379,7 @@ hygiene.
 | `skill.cross-skill-link` | INFO | A link to another skill, such as `../arena/SKILL.md`. A nested file may write that path from the skill root. The linter reports that link when the file-relative reading does not resolve. The build layer rewrites it for each host. |
 | `skill.self-reference` | WARN | A path that names the skill's own directory, such as `../my-skill/references/x.md`. Write `references/x.md`. |
 | `skill.backslash-path` | WARN | A text file names a bundled file with backslashes, such as `scripts\run.py`. Write the path with `/`. |
-| `skill.dev-only` | INFO | A candidate has `tests`, `test`, `__tests__`, or `evals` in its path, or is named `test_*.ext`, `*_test.ext`, `*.test.ext`, `*.spec.ext`, or `conftest.py`. A Markdown file with a `.md` or `.markdown` suffix is never a candidate, except under `evals/`, because that directory ships to no host. The dev-only set is candidates not reachable from `SKILL.md`, plus every file reachable from a dev-only file but not from `SKILL.md`. A file reachable from `SKILL.md` is never dev-only. These files are exempt from `skill.unreachable`, `skill.hop-depth`, and `skill.file-location`, and the build layer strips them. |
+| `skill.dev-only` | INFO | A candidate has `tests`, `test`, `__tests__`, or `evals` in its path, is named `test_*.ext`, `*_test.ext`, `*.test.ext`, `*.spec.ext`, or `conftest.py`, or is a root `README` or `CHANGELOG.md`. Any other Markdown file with a `.md` or `.markdown` suffix is never a candidate, except under `evals/`, because that directory ships to no host. The dev-only set is candidates not reachable from `SKILL.md`, plus every file reachable from a dev-only file but not from `SKILL.md`. A file reachable from `SKILL.md` is never dev-only. These files are exempt from `skill.unreachable`, `skill.hop-depth`, and `skill.file-location`, and the build layer strips them. |
 | `skill.file-location` | INFO | Every file other than `SKILL.md` sits under `assets/`, `references/`, or `scripts/`. |
 | `skill.markdown-scan` | WARN | The pymarkdownlnt scan finished. A crash, a timeout, or unreadable scan output reports this rule. |
 | `markdown.MDxxx` | WARN or INFO | One pymarkdownlnt rule. See [Markdown hygiene](#markdown-hygiene-runs-pymarkdownlnt). |

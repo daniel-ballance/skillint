@@ -10,16 +10,21 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from skillint._build import build_collection, write_build
+from skillint._config import find_config, load_config
 from skillint._explain import Explanation, explain
+from skillint._ignore import Ignores, check_patterns
 from skillint._model import Diagnostic, Report, Severity, Skill, UsageError
 from skillint._targets import Target
 
 if TYPE_CHECKING:
     from skillint._judge import Oracle
 from skillint._parse import check_skill_path, load_skill, scan_error
-from skillint._rules import check_skill, validate_collection
+from skillint._rules import check_skill, rule_ids, validate_collection
 
-_OUTPUT = "[--format text|json] [--summary] [--min-severity info|warn|error]"
+_OUTPUT = (
+    "[--format text|json] [--summary] [--min-severity info|warn|error] "
+    "[--ignore RULE] [--config FILE]"
+)
 _TARGET = "[--target " + "|".join((*Target, "all")) + "]"
 _CHECK = f"{_OUTPUT} [--fail-on error|warn] {_TARGET} [--explain] PATH..."
 _LINT_USAGE = f"usage: skillint lint {_CHECK}"
@@ -42,6 +47,7 @@ class _Arguments:
     summary: bool
     min_severity: Severity
     fail_on: Severity
+    ignores: Ignores
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -66,6 +72,8 @@ def run(argv: Sequence[str] | None = None, *, oracle: Oracle | None = None) -> i
             explanations = []
         else:
             report, explanations = _report(skills, args, oracle)
+        names = {skill.display_root: skill.directory_name for skill in skills}
+        report = Report(args.ignores.filter(report.diagnostics, names))
     except UsageError as error:
         print(error, file=sys.stderr)
         return 2
@@ -99,6 +107,8 @@ def _help(command: str) -> str:
         "  --format        Print text (default) or JSON",
         "  --summary       Include skill and diagnostic counts before filtering",
         "  --min-severity  Show findings at this level or higher (default info)",
+        "  --ignore        Drop a rule id or pattern such as 'markdown.*'. Repeat or use commas",
+        "  --config        Read settings from this file instead of the nearest skillint.toml",
     ]
     if command != "build":
         lines.append("  --target        Check a build target. Repeat or use all for multiple hosts")
@@ -122,6 +132,8 @@ def _arguments(argv: list[str]) -> _Arguments | None:
         "--format",
         "--min-severity",
         "--target",
+        "--ignore",
+        "--config",
         *{
             "lint": ("--fail-on",),
             "validate": ("--judge", "--fail-on"),
@@ -130,6 +142,7 @@ def _arguments(argv: list[str]) -> _Arguments | None:
     }
     options: dict[str, str] = {}
     targets: list[Target] = []
+    ignored: list[str] = []
     paths: list[str] = []
     show_explanations = False
     summary = False
@@ -162,6 +175,8 @@ def _arguments(argv: list[str]) -> _Arguments | None:
             raise UsageError(f"unknown judge: {value}")
         if name == "--target":
             targets.extend(_targets(value))
+        if name == "--ignore":
+            ignored.extend(item.strip() for item in value.split(",") if item.strip())
         options[name] = value
     style = options.get("--format", "text")
     if style not in {"text", "json"}:
@@ -178,6 +193,7 @@ def _arguments(argv: list[str]) -> _Arguments | None:
     out = options.get("--out")
     if not paths or (command == "build" and not out):
         raise UsageError(usage)
+    ignores = _ignores(options.get("--config"), ignored)
     return _Arguments(
         command,
         style,
@@ -189,7 +205,26 @@ def _arguments(argv: list[str]) -> _Arguments | None:
         summary,
         levels[minimum],
         levels[failure],
+        ignores,
     )
+
+
+def _ignores(config: str | None, ignored: list[str]) -> Ignores:
+    from skillint._judge import judge_rule_ids
+
+    known = rule_ids() | frozenset(judge_rule_ids())
+    if config is not None:
+        path: Path | None = Path(config)
+        if not path.is_file():
+            raise UsageError(f"config file does not exist: {config}")
+    else:
+        path = find_config(Path.cwd())
+    ignores = Ignores()
+    if path is not None:
+        ignores = load_config(path)
+        check_patterns(ignores.all_patterns(), known, str(path))
+    check_patterns(ignored, known, "--ignore")
+    return ignores.with_patterns(ignored)
 
 
 def _targets(value: str) -> tuple[Target, ...]:
@@ -215,7 +250,7 @@ def _load_skills(paths: tuple[str, ...]) -> list[Skill]:
 
 def _build_report(skills: list[Skill], args: _Arguments) -> Report:
     assert args.out is not None
-    result = build_collection(skills, args.targets)
+    result = build_collection(skills, args.targets, ignore=args.ignores)
     if not result.ok:
         return result.report
     try:

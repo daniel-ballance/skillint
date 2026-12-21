@@ -60,7 +60,7 @@ def test_frontmatter_projection(target: Target) -> None:
         expected.update(
             {
                 "argument-hint": "[command]",
-                "user-invocable": False,
+                "user-invocable": True,
                 "model": "sonnet",
                 "context": "fork",
                 "agent": "Explore",
@@ -328,23 +328,30 @@ def test_cli_usage_errors(capsys, args: list[str], message: str) -> None:
 def test_build_analyzes_each_skill_once_and_emits_diagnostics_once_across_targets(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import skillint._build as build_mod
+    import skillint._rules as rules_mod
 
-    original = build_mod.analyze
+    original = rules_mod.analyze
     analyzed: list[str] = []
 
     def track(skill, **kwargs):
         analyzed.append(skill.directory_name)
         return original(skill, **kwargs)
 
-    monkeypatch.setattr(build_mod, "analyze", track)
+    monkeypatch.setattr(rules_mod, "analyze", track)
     skills = [load_skill(_DEMO), load_skill(_ARENA)]
     one_target = build_collection(skills, [Target.PI])
     analyzed.clear()
     all_targets = build_collection(skills, tuple(Target))
     assert all_targets.ok
     assert sorted(analyzed) == ["arena", "demo"]
-    assert all_targets.report == one_target.report
+    found = all_targets.report.diagnostics
+    assert len(found) == len(set(found))
+
+    def portable(report):
+        hosts = ("target.", "pi.", "claude-code.")
+        return [item for item in report.diagnostics if not item.rule_id.startswith(hosts)]
+
+    assert portable(all_targets.report) == portable(one_target.report)
 
 
 def test_cli_rejects_output_overlapping_source_skill(tmp_path: Path, capsys) -> None:

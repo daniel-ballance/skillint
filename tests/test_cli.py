@@ -302,11 +302,11 @@ def test_usage_exits_2(capsys) -> None:
     assert code == 2
     assert out == ""
     assert err == (
-        "usage: skillint lint [--format text|json] [--summary] [--min-severity info|warn|error] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
-        "usage: skillint validate [--judge jev] [--format text|json] [--summary] [--min-severity info|warn|error] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        "usage: skillint lint [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        "usage: skillint validate [--judge jev] [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
         "usage: skillint build --out DIR "
         "[--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] "
-        "[--format text|json] [--summary] [--min-severity info|warn|error] PATH...\n"
+        "[--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] PATH...\n"
     )
 
 
@@ -492,7 +492,7 @@ def test_validate_usage_exits_2(capsys) -> None:
     assert out == ""
     assert (
         err
-        == "usage: skillint validate [--judge jev] [--format text|json] [--summary] [--min-severity info|warn|error] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        == "usage: skillint validate [--judge jev] [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
     )
 
 
@@ -502,7 +502,7 @@ def test_lint_judge_is_a_usage_error(capsys) -> None:
     assert out == ""
     assert (
         err
-        == "usage: skillint lint [--format text|json] [--summary] [--min-severity info|warn|error] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        == "usage: skillint lint [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
     )
 
 

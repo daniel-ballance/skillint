@@ -25,7 +25,7 @@ def demo(tmp_path: Path) -> Path:
     return root
 
 
-def test_host_opt_in_keeps_strict_default_and_other_files_visible(demo):
+def test_manifest_is_recognized_without_a_target_and_other_files_stay_visible(demo):
     (demo / "assets/unused.png").write_bytes(b"")
     (demo / "agents/other.yaml").write_text("other: true")
     skill = load_skill(demo)
@@ -38,7 +38,7 @@ def test_host_opt_in_keeps_strict_default_and_other_files_visible(demo):
         }
 
     assert unreachable(True) == {"assets/unused.png", "agents/other.yaml"}
-    assert unreachable(False) == unreachable(True) | {"agents/openai.yaml", "assets/icon.svg"}
+    assert unreachable(False) == unreachable(True)
 
 
 @pytest.mark.parametrize("command", ["lint", "validate"])

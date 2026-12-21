@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
+from skillint._ignore import Ignores
 from skillint._links import CrossSkillLink, DirectoryLink, FileLink, LinkTarget, Span
 from skillint._model import (
     SKILL_MD,
@@ -22,8 +23,8 @@ from skillint._model import (
     is_skill_name,
 )
 from skillint._parse import dump_frontmatter
-from skillint._reach import LocatedLink, SkillAnalysis, analyze
-from skillint._rules import duplicate_name, lint_skill
+from skillint._reach import LocatedLink, SkillAnalysis
+from skillint._rules import STRUCTURAL_RULE_IDS, check_skill, duplicate_name
 from skillint._targets import Target, project_frontmatter, ships, uses_sibling
 
 _PRECEDING_THE = re.compile(r"\bthe[ \t]+\Z", re.IGNORECASE)
@@ -54,13 +55,23 @@ class BuildResult:
 
 
 def build_skill(
-    skill: Skill, target: Target, *, available_skills: Iterable[str] = ()
+    skill: Skill,
+    target: Target,
+    *,
+    available_skills: Iterable[str] = (),
+    ignore: Ignores | Iterable[str] = (),
 ) -> BuildResult:
-    return _build((skill,), (target,), frozenset(available_skills))
+    return _build((skill,), (target,), frozenset(available_skills), _ignores(ignore))
 
 
-def build_collection(skills: Iterable[Skill], targets: Iterable[Target]) -> BuildResult:
-    return _build(tuple(skills), tuple(dict.fromkeys(targets)), frozenset())
+def build_collection(
+    skills: Iterable[Skill], targets: Iterable[Target], *, ignore: Ignores | Iterable[str] = ()
+) -> BuildResult:
+    return _build(tuple(skills), tuple(dict.fromkeys(targets)), frozenset(), _ignores(ignore))
+
+
+def _ignores(ignore: Ignores | Iterable[str]) -> Ignores:
+    return ignore if isinstance(ignore, Ignores) else Ignores(tuple(ignore))
 
 
 def _has_errors(diagnostics: Iterable[Diagnostic]) -> bool:
@@ -68,14 +79,24 @@ def _has_errors(diagnostics: Iterable[Diagnostic]) -> bool:
 
 
 def _build(
-    skills: tuple[Skill, ...], targets: tuple[Target, ...], other_names: frozenset[str]
+    skills: tuple[Skill, ...],
+    targets: tuple[Target, ...],
+    other_names: frozenset[str],
+    ignores: Ignores,
 ) -> BuildResult:
-    analyzed = tuple((skill, analyze(skill, codex=True)) for skill in skills)
-    diagnostics = [
-        item
-        for skill, analysis in analyzed
-        for item in lint_skill(skill, _analysis=analysis).diagnostics
-    ]
+    names = other_names.union(skill.directory_name for skill in skills)
+    analyzed: list[tuple[Skill, SkillAnalysis]] = []
+    diagnostics: list[Diagnostic] = []
+    for skill in skills:
+        # The same lint and target checks that `lint --target` runs gate the build.
+        report, analysis = check_skill(skill, validate=False, targets=targets, available=names)
+        analyzed.append((skill, analysis))
+        diagnostics.extend(
+            item
+            for item in report.diagnostics
+            if item.rule_id in STRUCTURAL_RULE_IDS
+            or not ignores.hides(item.rule_id, skill.directory_name)
+        )
     for duplicate in duplicate_name(skills):
         finding = duplicate.finding
         diagnostics.append(
@@ -97,7 +118,6 @@ def _build(
     if _has_errors(diagnostics):
         return BuildResult((), Report(tuple(diagnostics)))
 
-    names = other_names.union(skill.directory_name for skill in skills)
     built = tuple(
         _project(skill, analysis, target, names)
         for target in targets
