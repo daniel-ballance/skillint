@@ -1,0 +1,9 @@
+"""Delegate to the same isolated Slop Guard installation that started verification."""
+import os
+import sys
+
+if python := os.getenv("SLOP_GUARD_SCANNER_PYTHON"):
+    entry = "from slop_guard.adoption.rule_runner import main; sys.exit(main())"
+    os.execv(python, [python, "-I", "-c", "import sys; " + entry, *sys.argv[1:]])
+guard = os.getenv("SLOP_GUARD_LAUNCHER", "guard")
+os.execvp(guard, [guard, "rules", *sys.argv[1:]])
