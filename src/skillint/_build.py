@@ -24,7 +24,7 @@ from skillint._model import (
 )
 from skillint._parse import dump_frontmatter
 from skillint._reach import LocatedLink, SkillAnalysis
-from skillint._rules import STRUCTURAL_RULE_IDS, check_skill, duplicate_name
+from skillint._rules import STRUCTURAL_RULE_IDS, check_skills, duplicate_name
 from skillint._targets import Target, project_frontmatter, ships, uses_sibling
 
 _PRECEDING_THE = re.compile(r"\bthe[ \t]+\Z", re.IGNORECASE)
@@ -88,9 +88,9 @@ def _build(
     names = other_names.union(skill.directory_name for skill in skills)
     analyzed: list[tuple[Skill, SkillAnalysis]] = []
     diagnostics: list[Diagnostic] = []
-    for skill in skills:
-        # The same lint and target checks that `lint --target` runs gate the build.
-        report, analysis = check_skill(skill, validate=False, targets=targets, available=names)
+    # The same lint and target checks that `lint --target` runs gate the build.
+    checked = check_skills(skills, validate=False, targets=targets, available=names)
+    for skill, (report, analysis) in zip(skills, checked, strict=True):
         analyzed.append((skill, analysis))
         diagnostics.extend(
             item

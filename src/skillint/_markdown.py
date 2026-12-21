@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import IO, TextIO
@@ -22,6 +23,8 @@ _TIMEOUT_SECONDS = 30
 _STOP_SECONDS = 1
 _JOIN_SECONDS = 0.2
 _CLEANUP_CWD = "--cleanup-cwd"
+_MAX_WORKERS = 8
+_BATCH_CHARS = 20_000
 
 
 class _Phase(Enum):
@@ -70,23 +73,57 @@ def scan_markdown(skill: Skill, rule_ids: tuple[str, ...]) -> MarkdownScan:
     documents = _documents(skill)
     if not documents or not rule_ids:
         return MarkdownScan((), ())
-    reply = _CHILD.exchange(_Request(rule_ids, documents), _TIMEOUT_SECONDS)
-    if reply is None:
-        return _scan_failed()
-    hits: list[MarkdownHit] = []
-    for item in reply.findings:
-        hits.append(
-            MarkdownHit(
-                str(item["rule_id"]),
-                Finding(
-                    str(item["message"]),
-                    str(item["path"]),
-                    _position(item["line"]),
-                    _position(item["column"]),
-                ),
+    batches = _batches(documents, _POOL.limit)
+    if len(batches) == 1:
+        reply = _POOL.exchange(_Request(rule_ids, documents), _TIMEOUT_SECONDS)
+        if reply is None:
+            return _scan_failed()
+        replies = [reply]
+    else:
+        # A skill with many documents spreads across the workers.
+        with ThreadPoolExecutor(len(batches)) as threads:
+            answers = list(
+                threads.map(
+                    lambda batch: _POOL.exchange(_Request(rule_ids, batch), _TIMEOUT_SECONDS),
+                    batches,
+                )
             )
-        )
-    return MarkdownScan(tuple(hits), reply.failures)
+        replies = [
+            _Reply(0, (), tuple(item.path for item in batch)) if answer is None else answer
+            for batch, answer in zip(batches, answers, strict=True)
+        ]
+    hits: list[MarkdownHit] = []
+    failures: list[str] = []
+    for reply in replies:
+        failures.extend(reply.failures)
+        for item in reply.findings:
+            hits.append(
+                MarkdownHit(
+                    str(item["rule_id"]),
+                    Finding(
+                        str(item["message"]),
+                        str(item["path"]),
+                        _position(item["line"]),
+                        _position(item["column"]),
+                    ),
+                )
+            )
+    return MarkdownScan(tuple(hits), tuple(sorted(failures)))
+
+
+def _batches(documents: tuple[_Document, ...], limit: int) -> list[tuple[_Document, ...]]:
+    size = sum(len(item.text) for item in documents)
+    count = min(limit, len(documents), size // _BATCH_CHARS + 1)
+    if count < 2:
+        return [documents]
+    # Largest first into the lightest batch keeps the workers evenly loaded.
+    bins: list[list[_Document]] = [[] for _ in range(count)]
+    loads = [0] * count
+    for item in sorted(documents, key=lambda item: -len(item.text)):
+        lightest = loads.index(min(loads))
+        bins[lightest].append(item)
+        loads[lightest] += len(item.text)
+    return [tuple(sorted(batch, key=lambda item: item.path)) for batch in bins if batch]
 
 
 def _position(value: object) -> int | None:
@@ -357,7 +394,61 @@ def _stop_process(process: subprocess.Popen[bytes]) -> None:
             pass
 
 
+class _Pool:
+    """Hand each scan an idle child. One child serves every scan unless a caller asks for more."""
+
+    def __init__(self, first: _MarkdownChild) -> None:
+        self._children = [first]
+        self._idle = [first]
+        self._ready = threading.Condition()
+        self.limit = 1
+        if hasattr(os, "register_at_fork"):
+            os.register_at_fork(after_in_child=self._after_fork)
+
+    def _after_fork(self) -> None:
+        # A child that another thread held at the fork would never come back.
+        self._idle = list(self._children)
+        self._ready = threading.Condition()
+
+    def exchange(self, request: _Request, timeout: float) -> _Reply | None:
+        child = self._take()
+        try:
+            return child.exchange(request, timeout)
+        finally:
+            with self._ready:
+                self._idle.append(child)
+                self._ready.notify()
+
+    def _take(self) -> _MarkdownChild:
+        with self._ready:
+            while True:
+                if self._idle:
+                    return self._idle.pop()
+                if len(self._children) < self.limit:
+                    child = _MarkdownChild()
+                    self._children.append(child)
+                    return child
+                self._ready.wait()
+
+
 _CHILD = _MarkdownChild()
+_POOL = _Pool(_CHILD)
+
+
+def markdown_workers(count: int | None = None) -> int:
+    """Let scans use up to `count` child processes. Returns the limit now in force.
+
+    The default of one child suits a library caller. The command line raises it so a
+    collection scans in parallel. Without a count, the limit follows the CPU count.
+    """
+    if count is None:
+        count = min(_MAX_WORKERS, os.process_cpu_count() or 1)
+    _POOL.limit = max(1, count)
+    return _POOL.limit
+
+
+def worker_limit() -> int:
+    return _POOL.limit
 
 
 def main() -> None:
