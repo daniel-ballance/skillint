@@ -13,6 +13,8 @@ Notable changes to skillint. Versions follow [Semantic Versioning](https://semve
 - Python 3.13 and 3.14 are supported. The package ships type information.
 - `python -m skillint` runs the command line.
 - Pre-commit hooks `skillint-lint` and `skillint-validate`.
+- Claude Code checks for `effort`, `shell` and `background` values and for a
+  `description` and `when_to_use` that exceed the 1,536-character skill listing.
 - `benchmarks/corpus.py` compares the rule tally on a pinned public skills
   repository with a recorded baseline.
 

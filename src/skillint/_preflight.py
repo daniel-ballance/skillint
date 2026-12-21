@@ -16,6 +16,13 @@ from skillint._model import (
 from skillint._reach import SkillAnalysis
 from skillint._targets import BOOLEAN_KEYS, HOST_KEYS, Target, host_value, ships, uses_sibling
 
+# Claude Code shows description and when_to_use together and cuts them at this length.
+LISTING_MAX = 1536
+_CHOICES = {
+    "effort": ("low", "medium", "high", "xhigh", "max"),
+    "shell": ("bash", "powershell"),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class _Setting:
@@ -107,6 +114,12 @@ def check_settings(skill: Skill, targets: tuple[Target, ...]) -> Iterable[Diagno
                     Severity.ERROR,
                     "user-invocable is false and disable-model-invocation is true. Enable at least one invocation method",
                 )
+            elif key == "background" and (not context or context.value != "fork"):
+                yield finding(
+                    "claude-code.background",
+                    Severity.WARN,
+                    'metadata.background needs metadata.context set to "fork"',
+                )
         elif key == "context" and setting.value != "fork":
             yield finding(
                 "claude-code.context",
@@ -119,6 +132,23 @@ def check_settings(skill: Skill, targets: tuple[Target, ...]) -> Iterable[Diagno
                 Severity.WARN,
                 'metadata.agent needs metadata.context set to "fork"',
             )
+        elif key in _CHOICES and setting.value not in _CHOICES[key]:
+            yield finding(
+                f"claude-code.{key}",
+                Severity.WARN,
+                f"metadata.{key} is {setting.value!r}. Claude Code documents "
+                + ", ".join(_CHOICES[key]),
+            )
+        elif key == "when_to_use" and isinstance(setting.value, str):
+            description = skill.frontmatter_text("description")
+            length = len(setting.value) + (len(description.value) if description else 0)
+            if length > LISTING_MAX:
+                yield finding(
+                    "claude-code.listing",
+                    Severity.WARN,
+                    f"description and when_to_use total {length} characters. "
+                    f"Claude Code cuts the skill listing at {LISTING_MAX}",
+                )
         elif key == "hooks" and not _hook_map(setting.value):
             yield finding(
                 "claude-code.hooks",

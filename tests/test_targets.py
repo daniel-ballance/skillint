@@ -71,6 +71,10 @@ def test_link_keeps_fragment_only_with_sibling(tmp_path, target):
         ("user-invocable: 'no'", "target.boolean", "ERROR"),
         ("context: inline", "claude-code.context", "ERROR"),
         ("agent: Explore", "claude-code.agent", "WARN"),
+        ("background: 'true'", "claude-code.background", "WARN"),
+        ("effort: extreme", "claude-code.effort", "WARN"),
+        ("shell: zsh", "claude-code.shell", "WARN"),
+        (f"when_to_use: {'Use when asked. ' * 100}", "claude-code.listing", "WARN"),
         ("hooks: '[]'", "claude-code.hooks", "WARN"),
         ("hooks: 'not json'", "claude-code.hooks", "WARN"),
         ("""hooks: '{"Stop": [{}]}'""", "claude-code.hooks", "WARN"),
@@ -196,3 +200,12 @@ def test_newer_claude_code_keys_are_lifted_and_dropped_elsewhere(tmp_path):
     assert [item.rule_id for item in report.diagnostics if item.severity.name == "ERROR"] == [
         "target.boolean"
     ]
+
+
+def test_documented_claude_code_values_pass(tmp_path):
+    front = (
+        'metadata:\n  context: fork\n  agent: Explore\n  background: "false"\n'
+        "  effort: xhigh\n  shell: powershell\n  when_to_use: Use when the user asks for a report.\n"
+    )
+    report = lint_skill(load_skill(_skill(tmp_path, front=front)), targets=[Target.CLAUDE_CODE])
+    assert [item.rule_id for item in report.diagnostics] == []
