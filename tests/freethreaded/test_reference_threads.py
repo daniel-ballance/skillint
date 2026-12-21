@@ -8,7 +8,6 @@ from types import FrameType
 import pytest
 
 
-@pytest.mark.skipif(sys._is_gil_enabled(), reason="mdurl race probe requires the GIL disabled")
 @pytest.mark.parametrize(
     ("kind", "link"),
     [
@@ -19,12 +18,13 @@ import pytest
 def test_reference_graph_handles_concurrent_first_links(
     tmp_path: Path, kind: str, link: str
 ) -> None:
+    """Spawn a fresh free-threaded interpreter so earlier Markdown tests cannot warm the cache."""
+    assert not sys._is_gil_enabled(), "mdurl race probe requires free-threaded Python (-X gil=0)"
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     (scripts / "~data.json").write_text("{}\n")
     (tmp_path / "SKILL.md").write_text(f"{link}\n")
 
-    # A fresh interpreter keeps earlier Markdown tests from warming the cache.
     result = subprocess.run(
         [sys.executable, "-X", "gil=0", __file__, str(tmp_path), kind],
         capture_output=True,

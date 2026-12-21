@@ -133,3 +133,13 @@ def test_explain_shortest_path_cycle_and_exclusions(demo, capsys):
     assert f"FILE dev-only {demo}/test_demo.py" in out
     assert f"FILE unreachable {demo}/unused.txt" in out
     assert f"FILE legal {demo}/LICENSE.txt" in out
+
+
+def test_bare_assets_directory_name_is_rejected_as_icon_path(demo) -> None:
+    (demo / "agents/openai.yaml").write_text(
+        'interface:\n  icon_small: "assets"\n', encoding="utf-8"
+    )
+    report = lint_skill(load_skill(demo), codex=True)
+    assert [d.message for d in report.diagnostics if d.rule_id == "codex.icon"] == [
+        "interface.icon_small must name a skill-relative file under assets/"
+    ]

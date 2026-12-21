@@ -240,3 +240,34 @@ def test_invalid_pyproject_dependencies_do_not_document_imports(
     assert [
         d.message for d in report.diagnostics if d.rule_id == "validate.script-dependencies"
     ] == ["imports 'example_package', which is not documented"]
+
+
+def test_typescript_type_import_is_checked(tmp_path: Path) -> None:
+    skill_dir = tmp_path / "ts-deps"
+    (skill_dir / "scripts").mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: ts-deps\n"
+        "description: Use when the user asks for a careful detailed edit of this skill.\n"
+        "---\n# Check\n\nRun scripts/types.ts.\n"
+    )
+    (skill_dir / "scripts/types.ts").write_text('import type { Pad } from "pad-types";\n')
+    report = validate_skill(load_skill(skill_dir))
+    assert [
+        (d.rule_id, d.path, d.line, d.column)
+        for d in report.diagnostics
+        if d.rule_id == "validate.script-dependencies"
+    ] == [("validate.script-dependencies", "scripts/types.ts", 1, 27)]
+
+
+def test_script_intent_cues_with_typescript_runners(tmp_path: Path) -> None:
+    skill_dir = tmp_path / "ts-cues"
+    (skill_dir / "scripts").mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: ts-cues\n"
+        "description: Use when the user asks for a careful detailed edit of this skill.\n"
+        "---\n# Check\n\nbun scripts/d.ts\ndeno scripts/e.ts\n"
+    )
+    (skill_dir / "scripts/d.ts").write_text("console.log('ok')\n")
+    (skill_dir / "scripts/e.ts").write_text("console.log('ok')\n")
+    report = validate_skill(load_skill(skill_dir))
+    assert [d.rule_id for d in report.diagnostics if d.rule_id == "validate.script-intent"] == []

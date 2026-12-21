@@ -719,13 +719,13 @@ def test_sigterm_mid_scan_sends_no_reply(tmp_path: Path) -> None:
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
     )
-    assert child.stdin is not None and child.stdout is not None
+    assert (stdin := child.stdin) is not None and child.stdout is not None
 
     def request(request_id: int, text: str) -> None:
         document = {"path": "big.md", "text": text, "shift": 0}
         payload = {"id": request_id, "rules": ["MD012"], "documents": [document]}
-        child.stdin.write(json.dumps(payload).encode() + b"\n")
-        child.stdin.flush()
+        stdin.write(json.dumps(payload).encode() + b"\n")
+        stdin.flush()
 
     request(1, "# Ready\n")
     assert json.loads(child.stdout.readline())["id"] == 1

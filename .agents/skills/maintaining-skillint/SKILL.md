@@ -21,6 +21,10 @@ standard library, because 3.13 is the oldest supported Python and development us
   same order. `test_check_script_matches_ci_workflow` compares them.
 - Every workflow pins the same action versions.
   `test_release_workflow_and_hooks_match_the_project` compares them.
+- Run `guard check . --base origin/main` and `guard verify . --base origin/main`
+  to check Slop Guard guardrails and verification evidence against `origin/main`.
+- Keep `.claude/skills/maintaining-skillint/SKILL.md` identical to this file.
+  `test_project_skills_pass_their_own_checks` checks both copies.
 - If `/tmp` is full, add `PYTEST_ADDOPTS=--basetemp=$PWD/.pytest_cache/basetemp`.
 
 ## Where a change goes

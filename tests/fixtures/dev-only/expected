@@ -1,7 +1,7 @@
-INFO skill.dev-only scripts/check.test.ts
+INFO skill.dev-only scripts/check.test.mjs
 INFO skill.dev-only scripts/conftest.py
-INFO skill.dev-only scripts/helper.ts
-INFO skill.dev-only scripts/sample.spec.ts
+INFO skill.dev-only scripts/helper.mjs
+INFO skill.dev-only scripts/sample.spec.mjs
 ERROR skill.unreachable scripts/sample.test.md
 INFO skill.dev-only scripts/sample_test.py
 ERROR skill.unreachable scripts/test/notes.md

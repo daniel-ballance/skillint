@@ -139,3 +139,76 @@ def test_python_imports_connect_only_direct_siblings(tmp_path):
         "scripts/nested.py": 3,
     }
     assert {str(path) for path in graph.dev_only} == {"scripts/test_only.py", "scripts/support.py"}
+
+
+def test_dev_only_typescript_files_and_helpers(tmp_path: Path) -> None:
+    skill_dir = tmp_path / "ts-dev-only"
+    scripts = skill_dir / "scripts"
+    scripts.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: ts-dev-only\ndescription: Checks TypeScript development-only files.\n"
+        "---\n# Check\n\nSee scripts/kept.test.ts and scripts/app.py.\n"
+    )
+    (scripts / "app.py").write_text("def app() -> None:\n    return None\n")
+    (scripts / "kept.test.ts").write_text("export const kept = true;\n")
+    (scripts / "sample.spec.ts").write_text("export const spec = true;\n")
+    (scripts / "helper.ts").write_text("export function helper(v: unknown) { return v; }\n")
+    (scripts / "check.test.ts").write_text(
+        'import { app } from "./app.py";\nimport { helper } from "./helper.ts";\n'
+        "export const check = helper(app);\n"
+    )
+    report = lint_skill(load_skill(skill_dir))
+    assert _lines(report) == [
+        "INFO skill.dev-only scripts/check.test.ts",
+        "INFO skill.dev-only scripts/helper.ts",
+        "INFO skill.dev-only scripts/sample.spec.ts",
+    ]
+
+
+def test_name_length_boundary_accepts_64_and_rejects_65(tmp_path: Path) -> None:
+    ok_name = "a" * 64
+    ok_dir = tmp_path / ok_name
+    ok_dir.mkdir()
+    (ok_dir / "SKILL.md").write_text(
+        f"---\nname: {ok_name}\ndescription: Checks max name length.\n---\n# Ok\n"
+    )
+    ok_report = lint_skill(load_skill(ok_dir))
+    assert not ok_report.diagnostics, (
+        f"64-character skill name must be accepted: {ok_report.diagnostics}"
+    )
+
+    long_name = "a" * 65
+    long_dir = tmp_path / long_name
+    long_dir.mkdir()
+    (long_dir / "SKILL.md").write_text(
+        f"---\nname: {long_name}\ndescription: Checks overlong name.\n---\n# Long\n"
+    )
+    long_report = lint_skill(load_skill(long_dir))
+    assert any(d.rule_id == "skill.name" for d in long_report.diagnostics), (
+        "65-character skill name must be rejected"
+    )
+
+
+def test_hop_depth_boundary_allows_three_and_rejects_four(tmp_path: Path) -> None:
+    skill_dir = tmp_path / "hop-boundary"
+    refs = skill_dir / "references"
+    refs.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: hop-boundary\ndescription: Checks hop limit.\n"
+        "---\n# Start\n\nSee [one](references/one.md).\n"
+    )
+    (refs / "one.md").write_text("# One\n\nSee [two](two.md).\n")
+    (refs / "two.md").write_text("# Two\n\nSee [three](three.md).\n")
+    (refs / "three.md").write_text("# Three\n\nSee [four](four.md).\n")
+    (refs / "four.md").write_text("# Four\n")
+    report = lint_skill(load_skill(skill_dir))
+    hop_paths = [d.path for d in report.diagnostics if d.rule_id == "skill.hop-depth"]
+    assert hop_paths == ["references/four.md"], (
+        f"hop depth 4 must be reported as skill.hop-depth; got {hop_paths}"
+    )
+
+
+def test_relative_from_import_reports_one_based_column() -> None:
+    from skillint._python import PythonImport, python_imports
+
+    assert python_imports("from . import helper\n") == (PythonImport("helper", 1, 15, True, 1),)
