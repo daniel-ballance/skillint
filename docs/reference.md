@@ -162,6 +162,10 @@ instructions into the current skill or describe the section in prose.
 | `claude-code.invocation` | ERROR | Both manual and automatic invocation are disabled. |
 | `claude-code.context` | ERROR | Use `fork` or omit the setting for inline execution. |
 | `claude-code.agent` | WARN | An agent selection needs a forked context. |
+| `claude-code.background` | WARN | `background` applies only to a forked context. |
+| `claude-code.effort` | WARN | The value is not `low`, `medium`, `high`, `xhigh` or `max`. |
+| `claude-code.shell` | WARN | The value is not `bash` or `powershell`. |
+| `claude-code.listing` | WARN | `description` and `when_to_use` together exceed 1,536 characters, where Claude Code cuts the skill listing. |
 | `claude-code.hooks` | WARN | Use a JSON object keyed by event with arrays of matcher groups containing hook lists. |
 
 The [Claude Code checks](https://code.claude.com/docs/en/skills#frontmatter-reference)
