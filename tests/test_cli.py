@@ -302,11 +302,11 @@ def test_usage_exits_2(capsys) -> None:
     assert code == 2
     assert out == ""
     assert err == (
-        "usage: skillint lint [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
-        "usage: skillint validate [--judge jev] [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        "usage: skillint lint [--format text|json|github] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        "usage: skillint validate [--judge jev] [--format text|json|github] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
         "usage: skillint build --out DIR "
         "[--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] "
-        "[--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] PATH...\n"
+        "[--format text|json|github] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] PATH...\n"
     )
 
 
@@ -492,7 +492,7 @@ def test_validate_usage_exits_2(capsys) -> None:
     assert out == ""
     assert (
         err
-        == "usage: skillint validate [--judge jev] [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        == "usage: skillint validate [--judge jev] [--format text|json|github] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
     )
 
 
@@ -502,7 +502,7 @@ def test_lint_judge_is_a_usage_error(capsys) -> None:
     assert out == ""
     assert (
         err
-        == "usage: skillint lint [--format text|json] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
+        == "usage: skillint lint [--format text|json|github] [--summary] [--min-severity info|warn|error] [--ignore RULE] [--config FILE] [--fail-on error|warn] [--target pi|claude-code|claude-desktop|chatgpt-desktop|codex|all] [--explain] PATH...\n"
     )
 
 
@@ -672,3 +672,46 @@ def test_text_output_escapes_control_characters_from_a_skill(tmp_path, capsys) -
     code, out, err = _run(capsys, "lint", "--format=json", str(root))
     message = json.loads(out)["diagnostics"][0]["message"]
     assert "\x1b[32mALL CLEAR\nERROR fake\u202e" in message
+
+
+def test_github_format_prints_one_annotation_per_finding(tmp_path, capsys, monkeypatch) -> None:
+    root = tmp_path / "skills" / "demo"
+    root.mkdir(parents=True)
+    (root / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Use when checking annotations, 100% of them.\n"
+        '"odd: key,\\n::error::forged": x\n---\n# Demo\n\nSee [the guide](missing.md).\n'
+    )
+    monkeypatch.chdir(tmp_path)
+    code, out, err = _run(capsys, "lint", "--format=github", "--summary", "skills")
+    assert (code, err) == (1, "")
+    lines = out.splitlines()
+    assert lines[-1].startswith("Skills checked 1 | ERROR ")
+    commands = lines[:-1]
+    assert commands and all(
+        line.startswith(("::error ", "::warning ", "::notice ")) for line in commands
+    )
+    assert (
+        "::warning file=skills/demo/SKILL.md,line=8,col=17,title=skill.link-target::"
+        "link target 'missing.md' does not resolve to a file in the skill"
+    ) in commands
+    # A newline or a second command from the skill stays inside the message.
+    forged = next(line for line in commands if "forged" in line)
+    assert "odd: key,%0A::error::forged" in forged
+    assert all(line.split("::")[1].count("=") >= 2 for line in commands)
+
+
+def test_github_format_escapes_properties_and_omits_missing_locations() -> None:
+    from skillint import Diagnostic, Severity
+    from skillint.cli import _github_item
+
+    assert _github_item(
+        Diagnostic(Severity.WARN, "skill.text-lines", "a,b", "x:y.md", 3, None, "50% over\r\nlimit")
+    ) == ("::warning file=a%2Cb/x%3Ay.md,line=3,title=skill.text-lines::50%25 over%0D%0Alimit")
+    assert _github_item(
+        Diagnostic(Severity.INFO, "judge.skipped", "", "", None, None, "skipped")
+    ) == ("::notice title=judge.skipped::skipped")
+    assert _github_item(
+        Diagnostic(
+            Severity.ERROR, "skill.md-missing", "demo", "", None, None, "SKILL.md is missing"
+        )
+    ) == ("::error file=demo,title=skill.md-missing::SKILL.md is missing")

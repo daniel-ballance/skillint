@@ -280,6 +280,19 @@ $ uv run skillint lint --format json tests/fixtures/name-mismatch/pdf-tools
 }
 ```
 
+Pass `--format github` in GitHub Actions. Each finding becomes a workflow command,
+which GitHub shows on the line of the pull request that caused it. An `ERROR` maps
+to `error`, a `WARN` to `warning` and an `INFO` to `notice`:
+
+```console
+$ uv run skillint lint --format github tests/fixtures/name-mismatch/pdf-tools
+::error file=tests/fixtures/name-mismatch/pdf-tools/SKILL.md,line=2,col=7,title=skill.name::name 'pdf-tool' must equal the directory name 'pdf-tools'
+```
+
+Run it from the repository root with relative paths so the file names match the
+checkout. GitHub shows at most ten annotations of each level per step, so pair it
+with `--min-severity warn` or `--ignore` on a noisy collection.
+
 ## Every file must be reachable from SKILL.md
 
 A file that nothing points to is dead weight, so `skill.unreachable` reports it as an
