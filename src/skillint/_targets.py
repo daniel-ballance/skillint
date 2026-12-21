@@ -76,7 +76,7 @@ def host_value(key: str, value: str) -> object:
     if key == "hooks":
         try:
             parsed = json.loads(value, parse_constant=_reject_json_constant)
-        except ValueError, RecursionError:
+        except (ValueError, RecursionError):
             return value
         if isinstance(parsed, dict | list):
             return parsed

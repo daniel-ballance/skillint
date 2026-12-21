@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import PurePosixPath
@@ -266,6 +266,40 @@ class FileMention:
     spelling: str
 
 
+class FrozenMap[K, V](Mapping[K, V]):
+    """A read-only mapping with value semantics: equal, hashable and picklable."""
+
+    __slots__ = ("_items",)
+    _items: dict[K, V]
+
+    def __init__(self, items: Mapping[K, V] | Iterable[tuple[K, V]] = ()) -> None:
+        object.__setattr__(self, "_items", dict(items))
+
+    def __getitem__(self, key: K) -> V:
+        return self._items[key]
+
+    def __iter__(self) -> Iterator[K]:
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __hash__(self) -> int:
+        return hash(frozenset(self._items.items()))
+
+    def __repr__(self) -> str:
+        return f"FrozenMap({self._items!r})"
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError(f"cannot assign to field {name!r}")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"cannot delete field {name!r}")
+
+    def __reduce__(self) -> tuple[type[FrozenMap[K, V]], tuple[dict[K, V]]]:
+        return FrozenMap, (dict(self._items),)
+
+
 @dataclass(frozen=True, slots=True)
 class ReferenceGraph:
     edges: tuple[Edge, ...]
@@ -274,4 +308,4 @@ class ReferenceGraph:
     mentions: tuple[FileMention, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "hops", frozendict(self.hops))
+        object.__setattr__(self, "hops", FrozenMap(self.hops))

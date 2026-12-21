@@ -181,3 +181,21 @@ def _write_skill(root: Path) -> None:
     (root / "references" / "note.md").write_text("# Note\n")
     (root / "scripts").mkdir()
     (root / "scripts" / "run.py").write_text("print(1)\n")
+
+
+def test_frozen_map_is_a_read_only_value() -> None:
+    from skillint._model import FrozenMap
+
+    one = FrozenMap({"a": 1, "b": 2})
+    assert one == FrozenMap([("b", 2), ("a", 1)]) == {"a": 1, "b": 2}
+    assert hash(one) == hash(FrozenMap({"b": 2, "a": 1}))
+    assert one != FrozenMap({"a": 1}) and len(one) == 2 and list(one) == ["a", "b"]
+    assert pickle.loads(pickle.dumps(one)) == one and repr(one) == "FrozenMap({'a': 1, 'b': 2})"
+    with pytest.raises(TypeError):
+        one["c"] = 3  # ty: ignore[invalid-assignment]
+    with pytest.raises(AttributeError):
+        one._items = {}  # ty: ignore[invalid-assignment]
+    source = {"a": 1}
+    copy = FrozenMap(source)
+    source["a"] = 2
+    assert copy["a"] == 1
