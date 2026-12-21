@@ -307,6 +307,22 @@ def test_release_workflow_and_hooks_match_the_project() -> None:
     assert f"## {version}\n" in changelog and "## Unreleased\n" in changelog
 
 
+def test_project_skills_pass_their_own_checks() -> None:
+    from skillint import Target
+
+    skills = sorted(path for path in (REPO_ROOT / ".agents" / "skills").iterdir() if path.is_dir())
+    assert skills
+    for path in skills:
+        skill = load_skill(path)
+        found = (
+            *lint_skill(skill, targets=list(Target)).diagnostics,
+            *validate_skill(skill).diagnostics,
+        )
+        assert [f"{item.rule_id} {item.message}" for item in found] == []
+        link = REPO_ROOT / ".claude" / "skills" / path.name
+        assert link.is_symlink() and link.resolve() == path.resolve()
+
+
 def test_ruff_banned_api_covers_third_party_boundaries() -> None:
     pyproject = tomllib.loads((PKG_DIR / "pyproject.toml").read_text(encoding="utf-8"))
     lint_cfg = pyproject["tool"]["ruff"]["lint"]
