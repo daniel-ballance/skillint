@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Sized
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol, TypeGuard
@@ -80,8 +80,8 @@ class NoulAnswer:
         return None
 
     @staticmethod
-    def from_sdk(answer: object) -> NoulAnswer:
-        return NoulAnswer(getattr(answer, "noul"))
+    def from_sdk(answer: object) -> NoulAnswer | None:
+        return NoulAnswer.from_json_value({"noul": getattr(answer, "noul", None)})
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,9 +114,17 @@ class ScoreAnswer:
         return None
 
     @staticmethod
-    def from_sdk(answer: object) -> ScoreAnswer:
-        return ScoreAnswer(
-            getattr(answer, "score"), len(getattr(answer, "legend")), getattr(answer, "confidence")
+    def from_sdk(answer: object) -> ScoreAnswer | None:
+        legend = getattr(answer, "legend", None)
+        if not isinstance(legend, Sized):
+            return None
+        levels = len(legend)
+        return ScoreAnswer.from_json_value(
+            {
+                "score": getattr(answer, "score", None),
+                "levels": levels,
+                "confidence": getattr(answer, "confidence", None),
+            }
         )
 
 
@@ -142,8 +150,11 @@ class ChoiceAnswer:
         return None
 
     @staticmethod
-    def from_sdk(answer: object) -> ChoiceAnswer:
-        return ChoiceAnswer(dict(getattr(answer, "probabilities")))
+    def from_sdk(answer: object) -> ChoiceAnswer | None:
+        probabilities = getattr(answer, "probabilities", None)
+        if not isinstance(probabilities, Mapping):
+            return None
+        return ChoiceAnswer.from_json_value({"choice": dict(probabilities)})
 
 
 type Answer = NoulAnswer | ScoreAnswer | ChoiceAnswer
@@ -162,6 +173,10 @@ def answer_from_sdk(answer: object) -> Answer | None:
 @dataclass(frozen=True, slots=True)
 class Answered:
     answers: Mapping[str, Answer]
+
+    def fits(self, questions: Mapping[str, Question]) -> bool:
+        """Whether every question has an answer of its own kind."""
+        return all(_answers(question, self.answers.get(key)) for key, question in questions.items())
 
     def yes(self, key: str) -> float:
         answer = self.answers[key]
@@ -203,6 +218,14 @@ class Answered:
                 return None
             answers[key] = parsed
         return Answered(answers)
+
+
+def _answers(question: Question, answer: object) -> bool:
+    if isinstance(question, Noul):
+        return isinstance(answer, NoulAnswer)
+    if isinstance(question, Score):
+        return isinstance(answer, ScoreAnswer)
+    return isinstance(answer, ChoiceAnswer)
 
 
 def _answer_from_json(value: object) -> Answer | None:

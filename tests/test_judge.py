@@ -138,3 +138,61 @@ def test_every_judge_rule_appears_in_a_fixture() -> None:
     assert missing == [], (
         f"Judge rules missing fixture coverage in tests/judge-fixtures/<case>/expected: {missing}"
     )
+
+
+def test_an_answer_of_the_wrong_kind_counts_as_no_answer(tmp_path) -> None:
+    from skillint import Report, judge, load_skill, validate_skill
+    from skillint._judge_types import Answered, ChoiceAnswer, NoulAnswer, ScoreAnswer
+
+    for name in ("alpha", "beta"):
+        root = tmp_path / name
+        root.mkdir()
+        (root / "SKILL.md").write_text(
+            f"---\nname: {name}\ndescription: Formats SQL queries for {name}.\n---\n# Demo\n\nBody.\n"
+        )
+    skills = [load_skill(tmp_path / "alpha"), load_skill(tmp_path / "beta")]
+    before = Report(tuple(item for skill in skills for item in validate_skill(skill).diagnostics))
+
+    class Confused:
+        """Answers every question with the same answer, whatever its kind."""
+
+        def __init__(self, wrong) -> None:
+            self.wrong = wrong
+            self.asked = 0
+
+        def answer(self, asks):
+            self.asked += len(asks)
+            return {ask.key: Answered({key: self.wrong for key in ask.questions}) for ask in asks}
+
+    regex = {(item.skill, item.rule_id) for item in before.diagnostics}
+    for wrong in (NoulAnswer(0.9), ScoreAnswer(1.0, 3, 0.9), ChoiceAnswer({"beta": 1.0})):
+        oracle = Confused(wrong)
+        after = judge(skills, into=before, oracle=oracle)
+        assert oracle.asked
+        # Nothing raises, and no judge finding is built from an answer of the wrong kind.
+        judged = {(item.skill, item.rule_id) for item in after.diagnostics} - regex
+        assert all(rule_id.startswith(("judge.", "validate.")) for _, rule_id in judged)
+
+
+def test_sdk_answers_are_validated_like_cached_ones() -> None:
+    from types import SimpleNamespace
+
+    from skillint._judge_types import ScoreAnswer, answer_from_sdk
+
+    def sdk(**fields):
+        return SimpleNamespace(**fields)
+
+    assert answer_from_sdk(sdk(type="score", score=1, legend=["a", "b"], confidence=0.5)) == (
+        ScoreAnswer(1.0, 2, 0.5)
+    )
+    for broken in (
+        sdk(type="score", score=1, legend=["only"], confidence=0.5),
+        sdk(type="score", score=1, legend=None, confidence=0.5),
+        sdk(type="score", score="high", legend=["a", "b"], confidence=0.5),
+        sdk(type="noul", noul=1.5),
+        sdk(type="noul"),
+        sdk(type="choice", probabilities=None),
+        sdk(type="choice", probabilities={"a": "likely"}),
+        sdk(type="other"),
+    ):
+        assert answer_from_sdk(broken) is None
