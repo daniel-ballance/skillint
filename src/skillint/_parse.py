@@ -16,6 +16,7 @@ from ruamel.yaml.nodes import MappingNode
 
 from skillint._lines import split_lines
 from skillint._model import (
+    IGNORED_DIR_NAMES,
     SKILL_MD,
     Frontmatter,
     MappingEntry,
@@ -33,6 +34,7 @@ from skillint._model import (
     UsageError,
     YamlError,
     _PresentField,
+    is_ignored_file,
 )
 
 type _MergePositions = dict[tuple[int, int], tuple[int, int]]
@@ -82,6 +84,7 @@ def scan_error(error: OSError) -> None:
 def _files(root: Path) -> tuple[SkillFile, ...]:
     found: list[SkillFile] = []
     for dirpath, dirnames, filenames in os.walk(root, onerror=scan_error, followlinks=False):
+        dirnames[:] = [name for name in dirnames if name not in IGNORED_DIR_NAMES]
         for name in dirnames:
             full = Path(dirpath) / name
             if not full.is_symlink():
@@ -89,6 +92,8 @@ def _files(root: Path) -> tuple[SkillFile, ...]:
             relative = PurePosixPath(full.relative_to(root).as_posix())
             found.append(SkillFile(relative, None))
         for name in filenames:
+            if is_ignored_file(name):
+                continue
             full = Path(dirpath) / name
             relative = PurePosixPath(full.relative_to(root).as_posix())
             found.append(_read_file(full, relative))

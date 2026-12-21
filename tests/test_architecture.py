@@ -47,7 +47,9 @@ PKG_DIR = TESTS_DIR.parent
 REPO_ROOT = PKG_DIR
 SRC_DIR = PKG_DIR / "src" / "skillint"
 
-_IO_MODULES = frozenset({"_parse.py", "_markdown.py", "_jev.py", "_build.py", "cli.py"})
+_IO_MODULES = frozenset(
+    {"_parse.py", "_markdown.py", "_jev.py", "_build.py", "_config.py", "cli.py"}
+)
 _FORBIDDEN_PURE_IMPORTS = frozenset(
     {"os", "io", "shutil", "tempfile", "subprocess", "socket", "http", "urllib.request"}
 )
@@ -451,3 +453,17 @@ def test_cli_build_usage_lists_every_target(capsys) -> None:
     out = capsys.readouterr().out
     for target in Target:
         assert target.value in out, f"build --help usage omits target {target.value!r}: {out}"
+
+
+def test_every_reported_rule_id_is_registered() -> None:
+    from skillint._rules import rule_ids
+
+    known = rule_ids() | set(judge_rule_ids())
+    literal = re.compile(
+        r'"((?:target|pi|claude-code|codex|build|skill|validate|judge)\.[a-z0-9-]+)"'
+    )
+    found: set[str] = set()
+    for path in sorted(SRC_DIR.glob("*.py")):
+        found.update(literal.findall(path.read_text(encoding="utf-8")))
+    found.discard("skill.md")  # The file name the CLI looks for, not a rule.
+    assert sorted(found - known) == [], "register new rule ids in skillint._rules"

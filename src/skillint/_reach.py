@@ -44,6 +44,8 @@ _CLOSERS = frozenset(" \t\n\r)]>'\"`")
 _MULTI_LETTER_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
 _DEV_DIRECTORIES = frozenset({"test", "tests", "__tests__", "evals"})
 _DEV_MARKERS = frozenset({"test", "spec"})
+# Written for people browsing the repository. The agent starts at SKILL.md.
+_DEV_ROOT_NAMES = frozenset({"README", "README.md", "README.txt", "README.rst", "CHANGELOG.md"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +69,8 @@ def reference_graph(skill: Skill) -> ReferenceGraph:
     return analyze(skill).graph
 
 
-def analyze(skill: Skill, *, codex: bool = False) -> SkillAnalysis:
+def analyze(skill: Skill, *, codex: bool = True) -> SkillAnalysis:
+    # The Codex manifest is recognized for every check, with or without a target.
     host = codex_files(skill) if codex else CodexFiles()
     if host.paths:
         # Manifest prose and undeclared fields are not references. Preserve
@@ -188,6 +191,8 @@ def _by_source(edges: tuple[Edge, ...]) -> dict[PurePosixPath, list[Edge]]:
 
 def _is_dev_candidate(path: PurePosixPath) -> bool:
     parents = path.parent.parts
+    if not parents and path.name in _DEV_ROOT_NAMES:
+        return True
     if path.suffix in MARKDOWN_SUFFIXES and "evals" not in parents:
         return False
     if any(part in _DEV_DIRECTORIES for part in parents):

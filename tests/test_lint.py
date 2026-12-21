@@ -102,6 +102,13 @@ def test_readme_matches_the_rule_tables() -> None:
         f"{mismatched_severity}"
     )
 
+    from skillint._rules import BUILD_RULE_IDS, HOST_RULE_IDS
+
+    undocumented = [
+        rule_id for rule_id in (*HOST_RULE_IDS, *BUILD_RULE_IDS) if f"| `{rule_id}` |" not in readme
+    ]
+    assert undocumented == [], f"Rule IDs missing from docs/reference.md: {undocumented}"
+
     missing_targets = [target.value for target in Target if f"`{target.value}`" not in readme]
     assert missing_targets == [], f"Build targets missing from docs/reference.md: {missing_targets}"
 

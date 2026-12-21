@@ -10,7 +10,7 @@ metadata:
   author: Example
   disable-model-invocation: 'false'
   argument-hint: '[command]'
-  user-invocable: 'false'
+  user-invocable: 'true'
   model: sonnet
   context: fork
   agent: Explore

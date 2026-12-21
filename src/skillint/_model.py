@@ -15,12 +15,37 @@ TEXT_LINE_MAX = 500
 HOP_MAX = 3
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 ALLOWED_DIR_NAMES = frozenset({"assets", "references", "scripts"})
-LEGAL_ROOT_NAMES = frozenset({"LICENSE.md", "LICENSE.txt", "COPYRIGHT.md", "COPYRIGHT.txt"})
+LEGAL_ROOT_NAMES = frozenset(
+    f"{stem}{suffix}"
+    for stem in ("LICENSE", "COPYRIGHT", "NOTICE")
+    for suffix in ("", ".md", ".txt")
+)
+# Version control, operating system and interpreter leftovers are never skill content.
+IGNORED_DIR_NAMES = frozenset(
+    {".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+)
+IGNORED_FILE_NAMES = frozenset(
+    {
+        ".DS_Store",
+        "Thumbs.db",
+        "desktop.ini",
+        ".git",
+        ".gitignore",
+        ".gitattributes",
+        ".gitkeep",
+        ".gitmodules",
+    }
+)
+IGNORED_FILE_SUFFIXES = frozenset({".pyc", ".pyo"})
 SKILL_MD = PurePosixPath("SKILL.md")
 
 
 def is_legal_root(path: PurePosixPath) -> bool:
     return len(path.parts) == 1 and path.name in LEGAL_ROOT_NAMES
+
+
+def is_ignored_file(name: str) -> bool:
+    return name in IGNORED_FILE_NAMES or PurePosixPath(name).suffix in IGNORED_FILE_SUFFIXES
 
 
 class UsageError(Exception):

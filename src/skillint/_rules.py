@@ -145,6 +145,38 @@ def _description_xml(skill: Skill) -> tuple[Finding, ...]:
     return (_at(field, "description must not contain an XML tag"),)
 
 
+_ASCII_TEXT_KEYS = ("description", "compatibility", "license", "allowed-tools")
+
+
+def _ascii(skill: Skill) -> tuple[Finding, ...]:
+    # A name outside ASCII already fails the name pattern.
+    found: list[Finding] = []
+    for key in _ASCII_TEXT_KEYS:
+        field = skill.frontmatter_text(key)
+        if field is not None and not field.value.isascii():
+            found.append(_at(field, f"{key} must be ASCII; found {_first_non_ascii(field.value)}"))
+    metadata = skill.frontmatter_field("metadata")
+    if isinstance(metadata, MappingValue):
+        for entry in metadata.entries:
+            if not isinstance(entry.key, str) or not isinstance(entry.value, str):
+                continue
+            text = entry.key + entry.value
+            if not text.isascii():
+                found.append(
+                    _entry(
+                        entry,
+                        f"metadata.{entry.key} must be ASCII; found {_first_non_ascii(text)}",
+                    )
+                )
+    return tuple(found)
+
+
+def _first_non_ascii(text: str) -> str:
+    char = next(item for item in text if not item.isascii())
+    shown = f"'{char}' " if char.isprintable() else ""
+    return f"{shown}(U+{ord(char):04X})"
+
+
 def _dir_name(skill: Skill) -> tuple[Finding, ...]:
     if is_skill_name(skill.directory_name):
         return ()
@@ -462,8 +494,6 @@ def _text_field(
     text = field.value
     if text == "":
         return (_at(field, f"{rule.key} must be a non-empty string"),)
-    if not text.isascii():
-        return (_at(field, f"{rule.key} must be ASCII"),)
     if rule.max_len is not None and len(text) > rule.max_len:
         return (_at(field, f"{rule.key} must be at most {rule.max_len} characters"),)
     if rule.key == "name":
@@ -538,8 +568,6 @@ def _map_field(
             found.append(_entry(entry, f"{rule.key}.{entry.key} must be a string, not null"))
         elif not isinstance(value, str):
             found.append(_entry(entry, f"{rule.key}.{entry.key} must be a string"))
-        elif not entry.key.isascii() or not value.isascii():
-            found.append(_entry(entry, f"{rule.key}.{entry.key} must be ASCII"))
     return tuple(found)
 
 
@@ -583,6 +611,7 @@ RULES: tuple[SkillRule, ...] = (
         "disable-model-invocation",
         FieldKind.FLAG,
     ),
+    FixedRule("skill.ascii", Severity.ERROR, Needs.MAPPING, _ascii),
     FixedRule("skill.unknown-key", Severity.ERROR, Needs.MAPPING, _unknown_key),
     FixedRule("skill.body-empty", Severity.WARN, Needs.FENCED, _body_empty),
     FixedRule("skill.body-lines", Severity.ERROR, Needs.FENCED, _body_lines),
@@ -694,6 +723,50 @@ COLLECTION_RULES: tuple[CollectionRule, ...] = (
     CollectionRule("validate.duplicate-name", Severity.WARN, duplicate_name),
 )
 
+# Reported by the target checks, the Codex manifest check and the builder.
+HOST_RULE_IDS = (
+    "target.omitted",
+    "target.link-detail",
+    "target.boolean",
+    "pi.allowed-tools",
+    "claude-code.invocation",
+    "claude-code.context",
+    "claude-code.agent",
+    "claude-code.hooks",
+    "codex.manifest",
+    "codex.icon",
+)
+BUILD_RULE_IDS = (
+    "build.duplicate-name",
+    "build.unreadable-file",
+    "build.link-span",
+    "build.output",
+)
+# The builder reads these parts of a skill, so `build` reports them even when ignored.
+STRUCTURAL_RULE_IDS = frozenset(
+    {
+        "skill.skill-md-exists",
+        "skill.frontmatter",
+        "skill.dir-name",
+        "skill.unknown-key",
+        "codex.manifest",
+        "codex.icon",
+        *BUILD_RULE_IDS,
+        *(rule.id for rule in RULES if isinstance(rule, FieldRule)),
+    }
+)
+
+
+def rule_ids() -> frozenset[str]:
+    """Every rule id the linter, validator, target checks and builder can report."""
+    return frozenset(
+        {
+            *(rule.id for rule in (*RULES, *VALIDATE_RULES, *COLLECTION_RULES)),
+            *HOST_RULE_IDS,
+            *BUILD_RULE_IDS,
+        }
+    )
+
 
 def lint_skill(
     skill: Skill,
@@ -701,10 +774,7 @@ def lint_skill(
     codex: bool = False,
     targets: Sequence[Target] = (),
     available_skills: Sequence[str] = (),
-    _analysis: SkillAnalysis | None = None,
 ) -> Report:
-    if not targets and not codex:
-        return _run_skill_rules(skill, RULES, analysis=_analysis)
     selected = tuple(dict.fromkeys(Target(target) for target in targets))
     if codex and Target.CODEX not in selected:
         selected += (Target.CODEX,)
@@ -720,7 +790,7 @@ def validate_skill(skill: Skill) -> Report:
 def check_skill(
     skill: Skill, *, validate: bool, targets: tuple[Target, ...], available: frozenset[str]
 ) -> tuple[Report, SkillAnalysis]:
-    analysis = analyze(skill, codex=bool(targets))
+    analysis = analyze(skill)
     rules = (*RULES, *VALIDATE_RULES) if validate else RULES
     report = _run_skill_rules(skill, rules, analysis=analysis)
     if targets:
