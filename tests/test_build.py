@@ -14,7 +14,6 @@ from skillint import (
     BuiltFile,
     SkillFile,
     Target,
-    UsageError,
     build_collection,
     build_skill,
     load_skill,
@@ -218,8 +217,8 @@ def test_symlink_in_skill_is_never_read(tmp_path: Path) -> None:
     assert any(item.rule_id == "build.unreadable-file" for item in result.report.diagnostics)
     alias = tmp_path / "alias"
     alias.symlink_to(tmp_path, target_is_directory=True)
-    with pytest.raises(UsageError, match="symlink"):
-        load_skill(alias / "demo")
+    # A link above the skill is the caller's choice. The link inside it stays unread.
+    assert load_skill(alias / "demo").files == skill.files
 
 
 @pytest.mark.parametrize("path", ["../escape", "/escape", ".", "nested/../../escape", r"x\escape"])

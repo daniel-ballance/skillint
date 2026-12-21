@@ -63,10 +63,8 @@ class _PositionedConstructor(RoundTripConstructor):
 
 
 def check_skill_path(path: Path) -> None:
-    absolute = path.absolute()
-    for component in (*reversed(absolute.parents), absolute):
-        if component.is_symlink():
-            raise UsageError(f"path is a symlink: {component}")
+    # A path the caller names may be a symlink or sit below one, as it does under
+    # /tmp on macOS or in a dotfiles checkout. Links inside a skill are never followed.
     if not path.exists():
         raise UsageError(f"path does not exist: {path}")
     if not path.is_dir():
@@ -76,7 +74,14 @@ def check_skill_path(path: Path) -> None:
 def load_skill(path: Path) -> Skill:
     check_skill_path(path)
     files = _files(path)
-    return Skill(path.as_posix(), path.resolve().name, files, _document(files))
+    return Skill(path.as_posix(), _directory_name(path), files, _document(files))
+
+
+def _directory_name(path: Path) -> str:
+    # A host sees the name a skill is installed under, so a link keeps its own name.
+    if path.name in ("", ".", ".."):
+        return path.resolve().name
+    return path.name
 
 
 def scan_error(error: OSError) -> None:

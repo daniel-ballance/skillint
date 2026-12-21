@@ -67,6 +67,15 @@ uvx --from /path/to/skillint skillint lint PATH...
 A path that holds `SKILL.md` is one skill. For any other directory, the linter searches
 below it. The search stops at each directory that holds `SKILL.md` and skips hidden directories.
 
+A path you pass may be a symlink or sit below one. During the search, a symlink to a
+skill directory is checked under the link's own name, which is the name a host
+would install it under. A symlink to any other directory is skipped with a note on
+stderr. Symlinks inside a skill are never followed.
+
+Text output escapes control characters and bidirectional overrides that come from
+a skill, so a file name or a frontmatter key cannot repaint your terminal. JSON
+output carries the original text.
+
 ## Run in an agent loop or CI
 
 From the package directory, try the following command on a fixture that has a
@@ -217,7 +226,7 @@ prevents the run from writing output. Build runs the lint rules and the
 | `build.duplicate-name` | ERROR | Two skills in the build declare the same `name`, so they would share an output directory. |
 | `build.unreadable-file` | ERROR | A file that ships could not be read as a regular file, such as a symlink. |
 | `build.link-span` | ERROR | A link that needs rewriting could not be located in its source file. |
-| `build.output` | ERROR | The output directory overlaps a source skill, crosses a symlink or could not be written. |
+| `build.output` | ERROR | The output directory overlaps a source skill, holds a symlink where a target or skill directory belongs, or could not be written. |
 
 Build checks any Codex manifest once for the source collection, even when
 selecting a different host. Invalid manifests block publication. Codex receives
