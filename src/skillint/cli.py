@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -88,11 +89,29 @@ def _skill_roots(path: Path) -> tuple[Path, ...]:
         if any(name.casefold() == "skill.md" for name in files):
             found.append(directory)
             dirs.clear()
-        else:
-            dirs[:] = sorted(name for name in dirs if not name.startswith("."))
+            continue
+        dirs[:] = sorted(name for name in dirs if not name.startswith("."))
+        # Without follow_symlinks, a link to a directory is listed with the files.
+        for name in sorted(files):
+            link = directory / name
+            if name.startswith(".") or not (link.is_symlink() and link.is_dir()):
+                continue
+            if _holds_skill_md(link):
+                found.append(link)
+            else:
+                # Scanning through a link could leave the tree the caller named.
+                print(f"note: skipped symlinked directory {link}: not a skill", file=sys.stderr)
     if not found:
         raise UsageError(f"no skill directory under {path}")
     return tuple(found)
+
+
+def _holds_skill_md(directory: Path) -> bool:
+    try:
+        return any(child.name.casefold() == "skill.md" for child in directory.iterdir())
+    except OSError as error:
+        scan_error(error)
+        return False
 
 
 def _help(command: str) -> str:
@@ -309,11 +328,11 @@ def _render(
                 "fail_on": args.fail_on.name.lower(),
             }
         return json.dumps(payload, indent=2) + "\n"
-    output = "".join(f"{_text_item(item)}\n" for item in visible)
+    output = "".join(f"{_printable(_text_item(item))}\n" for item in visible)
     for item in explanations:
         route = " -> ".join(item.chain) if item.chain else item.path
         hosts = f" [{', '.join(item.targets) or 'excluded'}]" if args.targets else ""
-        output += f"FILE {item.reason} {item.skill}/{route}{hosts}\n"
+        output += _printable(f"FILE {item.reason} {item.skill}/{route}{hosts}") + "\n"
     if args.summary:
         output += (
             f"Skills checked {len(skills)} | ERROR {counts[Severity.ERROR]} | "
@@ -321,6 +340,15 @@ def _render(
             f"Shown {len(visible)}\n"
         )
     return output
+
+
+# Control characters, line separators and bidirectional overrides from a skill
+# must not move the cursor, add lines or reorder text in a terminal or a CI log.
+_UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+
+
+def _printable(text: str) -> str:
+    return _UNSAFE.sub(lambda match: match[0].encode("unicode_escape").decode("ascii"), text)
 
 
 def _text_item(item: Diagnostic) -> str:

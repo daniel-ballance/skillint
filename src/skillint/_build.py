@@ -288,9 +288,13 @@ def write_build(result: BuildResult, out_dir: Path) -> None:
             if not _safe_path(file.path):
                 raise ValueError(f"unsafe output file path: {file.path}")
 
-    out_dir = out_dir.absolute()
-    for path in (out_dir, *(out_dir / root for root in roots)):
-        for directory in (*reversed(path.parents), path):
+    # The caller chose the output directory, so it may be a symlink or sit below one.
+    # Nothing inside it may redirect a write.
+    out_dir = out_dir.resolve()
+    if out_dir.exists() and not out_dir.is_dir():
+        raise ValueError(f"output path is not a directory: {out_dir}")
+    for root in roots:
+        for directory in (out_dir / root.parent, out_dir / root):
             if directory.is_symlink():
                 raise ValueError(f"output path is a symlink: {directory}")
             if directory.exists() and not directory.is_dir():

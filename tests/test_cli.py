@@ -656,3 +656,19 @@ def test_build_ships_imported_helper_and_strips_test_dependencies(tmp_path, caps
         "main.py",
         "helper.py",
     }
+
+
+def test_text_output_escapes_control_characters_from_a_skill(tmp_path, capsys) -> None:
+    root = tmp_path / "demo"
+    root.mkdir()
+    (root / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Use when checking that a key cannot repaint a terminal.\n"
+        '"\\e[2K\\e[1A\\e[32mALL CLEAR\\nERROR fake\\u202e": x\n---\n# Demo\n\nBody.\n'
+    )
+    code, out, err = _run(capsys, "lint", str(root))
+    assert (code, err) == (1, "")
+    assert out.count("\n") == 1 and "\x1b" not in out and "\u202e" not in out
+    assert "\\x1b[2K\\x1b[1A\\x1b[32mALL CLEAR\\nERROR fake\\u202e" in out
+    code, out, err = _run(capsys, "lint", "--format=json", str(root))
+    message = json.loads(out)["diagnostics"][0]["message"]
+    assert "\x1b[32mALL CLEAR\nERROR fake\u202e" in message
