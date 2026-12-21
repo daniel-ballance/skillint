@@ -1,0 +1,14 @@
+- id: skillint-lint
+  name: skillint lint
+  description: Check the structure, frontmatter, links and bundled files of Agent Skills.
+  entry: skillint lint
+  language: python
+  pass_filenames: false
+  args: ["."]
+- id: skillint-validate
+  name: skillint validate
+  description: Run skillint lint with the authoring and collection checks.
+  entry: skillint validate
+  language: python
+  pass_filenames: false
+  args: ["."]

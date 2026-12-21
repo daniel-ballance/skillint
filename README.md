@@ -1,7 +1,7 @@
 # skillint
 
 [![CI](https://github.com/daniel-ballance/skillint/actions/workflows/ci.yml/badge.svg)](https://github.com/daniel-ballance/skillint/actions/workflows/ci.yml)
-[![Python 3.15+](https://img.shields.io/badge/python-3.15%2B-blue)](https://www.python.org/)
+[![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue)](https://www.python.org/)
 [![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Check [Agent Skills](https://agentskills.io/) before you ship them. Skillint
@@ -17,13 +17,13 @@ With [uv](https://docs.astral.sh/uv/) installed, run directly from GitHub
 against a skill directory or a collection of skills.
 
 ```sh
-uvx --python 3.15 --from git+https://github.com/daniel-ballance/skillint.git skillint validate ./skills
+uvx --from git+https://github.com/daniel-ballance/skillint.git skillint validate ./skills
 ```
 
 To install the command for repeated use, run
 
 ```sh
-uv tool install --python 3.15 git+https://github.com/daniel-ballance/skillint.git
+uv tool install git+https://github.com/daniel-ballance/skillint.git
 skillint --help
 ```
 
@@ -81,7 +81,20 @@ In GitHub Actions, `--format github` puts each finding on the line of the pull
 request that caused it:
 
 ```yaml
-- run: uvx skillint validate --format github --min-severity warn ./skills
+- uses: astral-sh/setup-uv@v10.4.0
+- run: uvx --from git+https://github.com/daniel-ballance/skillint.git skillint validate --format github --min-severity warn ./skills
+```
+
+With [pre-commit](https://pre-commit.com/), add a hook that checks every skill in
+the repository. Set `args` to check one directory:
+
+```yaml
+repos:
+  - repo: https://github.com/daniel-ballance/skillint
+    rev: <tag or commit>
+    hooks:
+      - id: skillint-lint
+        args: [skills]
 ```
 
 | Exit | Meaning |
@@ -104,7 +117,8 @@ before enabling it on private skills.
 
 ## Development
 
-The project uses Python 3.15 and uv 0.13.10. From a checkout, run
+Skillint runs on Python 3.13 and later. Development uses Python 3.15 and uv 0.13.10
+or a later 0.13 release. From a checkout, run
 
 ```sh
 uv sync --locked --group dev
@@ -114,6 +128,9 @@ uv run skillint --version
 
 The check script runs Ruff, type checks and tests with and without optional
 dependencies. Leave `TYPESAFE_API_KEY` unset to skip the live judge test.
+
+The suite runs on Python 3.13 with `UV_PYTHON=3.13 ./scripts/check`. Continuous
+integration runs both versions on Linux and macOS.
 
 After changing a rule, run `uv run python benchmarks/corpus.py`. It fetches a pinned
 public skills repository into `.corpus/` and compares the rule tally with

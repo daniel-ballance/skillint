@@ -1,0 +1,35 @@
+name: Release
+
+# Push a tag such as v0.2.0 to build and publish that version.
+# PyPI must list this workflow as a trusted publisher for the project first:
+# https://docs.pypi.org/trusted-publishers/
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: false
+          version-file: pyproject.toml
+      - name: Check that the tag matches the package version
+        run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
+      - name: Build
+        run: uv build --no-sources
+      - name: Run the built wheel
+        run: uv run --isolated --no-project --with dist/*.whl skillint --version
+      - name: Publish
+        run: uv publish

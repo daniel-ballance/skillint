@@ -280,6 +280,33 @@ def test_check_script_matches_ci_workflow() -> None:
     )
 
 
+def test_release_workflow_and_hooks_match_the_project() -> None:
+    from ruamel.yaml import YAML
+
+    from skillint.cli import _COMMAND_USAGE
+
+    workflows = REPO_ROOT / ".github" / "workflows"
+    pins = [
+        sorted(set(re.findall(r"uses:\s*(\S+)", (workflows / name).read_text(encoding="utf-8"))))
+        for name in ("ci.yml", "release.yml", "corpus.yml")
+    ]
+    assert pins[0] == pins[1] == pins[2]
+
+    pyproject = tomllib.loads((PKG_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+    hooks = YAML(typ="safe").load(
+        (REPO_ROOT / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
+    )
+    assert [hook["id"] for hook in hooks] == ["skillint-lint", "skillint-validate"]
+    for hook in hooks:
+        program, command = hook["entry"].split()
+        assert program in pyproject["project"]["scripts"] and command in _COMMAND_USAGE
+        assert hook["language"] == "python" and hook["pass_filenames"] is False
+
+    version = pyproject["project"]["version"]
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert f"## {version}\n" in changelog and "## Unreleased\n" in changelog
+
+
 def test_ruff_banned_api_covers_third_party_boundaries() -> None:
     pyproject = tomllib.loads((PKG_DIR / "pyproject.toml").read_text(encoding="utf-8"))
     lint_cfg = pyproject["tool"]["ruff"]["lint"]
