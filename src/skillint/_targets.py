@@ -46,8 +46,10 @@ def project_frontmatter(front: Frontmatter, target: Target) -> dict[str, object]
                 lifted[key] = host_value(key, value)
         if metadata:
             fields["metadata"] = metadata
+    # Hosts and people read the name and description first.
+    ordered = {key: fields[key] for key in ("name", "description") if key in fields} | fields
     # An explicit top-level flag takes precedence over its metadata spelling.
-    return lifted | fields
+    return ordered | {key: value for key, value in lifted.items() if key not in ordered}
 
 
 def _reject_json_constant(value: str) -> None:

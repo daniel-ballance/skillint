@@ -35,6 +35,7 @@ _FOLLOWING_SKILL = re.compile(r"[ \t]+skill\b", re.IGNORECASE)
 class BuiltFile:
     path: PurePosixPath
     data: bytes
+    executable: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,7 +213,7 @@ def _build_file(
     else:
         assert text is not None
         data = text.encode("utf-8")
-    return BuiltFile(file.path, data)
+    return BuiltFile(file.path, data, file.executable)
 
 
 def _link_edit(
@@ -305,6 +306,10 @@ def write_build(result: BuildResult, out_dir: Path) -> None:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with path.open("xb") as stream:
                     stream.write(file.data)
+                if file.executable:
+                    # Grant execute wherever the new file grants read, as chmod +x does.
+                    mode = path.stat().st_mode
+                    path.chmod(mode | ((mode & 0o444) >> 2))
         _publish(stage, out_dir, roots)
 
 

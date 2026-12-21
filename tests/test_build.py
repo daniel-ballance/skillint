@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -436,3 +437,74 @@ def test_publish_failure_restores_both_existing_skills(tmp_path: Path, monkeypat
         original = host / name / "original"
         assert list(original.parent.iterdir()) == [original]
         assert original.read_text() == name
+
+
+def _portable_skill(root: Path) -> Path:
+    skill = root / "demo"
+    (skill / "scripts").mkdir(parents=True)
+    long_description = "Use when " + "drafting notes for a release " * 12 + "is the goal."
+    (skill / "SKILL.md").write_text(
+        "---\n"
+        "metadata:\n"
+        '  argument-hint: "[version]"\n'
+        '  flag: "no"\n'
+        '  "on": "1:30"\n'
+        '  when: "2024-01-01"\n'
+        f"description: {long_description}\n"
+        "name: demo\n"
+        "---\n# Demo\n\nRun `./scripts/run.sh` and read scripts/data.txt.\n"
+    )
+    script = skill / "scripts/run.sh"
+    script.write_text("#!/bin/sh\necho hi\n")
+    script.chmod(0o755)
+    (skill / "scripts/data.txt").write_text("plain\n")
+    return skill
+
+
+def test_built_frontmatter_reads_the_same_with_a_yaml_1_1_parser(tmp_path: Path) -> None:
+    skill = load_skill(_portable_skill(tmp_path))
+    files = _files(build_skill(skill, Target.CLAUDE_CODE))
+    text = files["SKILL.md"].decode()
+    block = text.split("---\n")[1]
+    older = YAML(typ="safe")
+    older.version = (1, 1)
+    front = older.load(block)
+    assert front["metadata"] == {"flag": "no", "on": "1:30", "when": "2024-01-01"}
+    assert front["argument-hint"] == "[version]"
+    assert front == _document(files["SKILL.md"])[0]
+    # One line per value, with the fields every host reads first.
+    lines = block.splitlines()
+    assert lines[0] == "name: demo"
+    assert lines[1].startswith("description: Use when ") and lines[1].endswith("is the goal.")
+    assert lines[2] == "metadata:"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_build_keeps_the_executable_bit(tmp_path: Path) -> None:
+    result = build_skill(load_skill(_portable_skill(tmp_path)), Target.PI)
+    (built,) = result.skills
+    assert {file.path.as_posix(): file.executable for file in built.files} == {
+        "SKILL.md": False,
+        "scripts/data.txt": False,
+        "scripts/run.sh": True,
+    }
+    out = tmp_path / "out"
+    write_build(result, out)
+    assert os.access(out / "pi/demo/scripts/run.sh", os.X_OK)
+    assert not os.access(out / "pi/demo/scripts/data.txt", os.X_OK)
+
+
+def test_build_stops_on_a_target_error_for_a_selected_host(tmp_path: Path) -> None:
+    skill = tmp_path / "demo"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Use when testing how a build treats a bad host flag.\n"
+        'metadata:\n  context: "inline"\n---\n# Demo\n\nBody.\n'
+    )
+    loaded = load_skill(skill)
+    blocked = build_skill(loaded, Target.CLAUDE_CODE)
+    assert not blocked.ok and blocked.skills == ()
+    assert "claude-code.context" in {item.rule_id for item in blocked.report.diagnostics}
+    # Pi never receives the key, so the same source builds for it.
+    assert build_skill(loaded, Target.PI).ok
+    assert build_skill(loaded, Target.CLAUDE_CODE, ignore=["claude-code.context"]).ok
