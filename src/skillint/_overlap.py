@@ -121,11 +121,12 @@ def _verify_asks(
         probabilities: dict[str, float] = {}
         for ask in asks:
             reply = replies.get(ask.key)
-            if not isinstance(reply, Answered) or not reply.fits(ask.questions):
+            fitted = reply.fit(ask.questions) if isinstance(reply, Answered) else None
+            if fitted is None:
                 continue
             offered = ask.questions[check.rank_key]
             options = offered.options if isinstance(offered, Choice) else {}
-            for name, probability in reply.choice(check.rank_key).probabilities.items():
+            for name, probability in fitted.choice(check.rank_key).probabilities.items():
                 if name not in options or name == check.none_label or name not in by_name:
                     continue
                 probabilities[name] = max(probabilities.get(name, 0.0), probability)
@@ -185,9 +186,10 @@ def overlap_verdicts(
         if asker.name is None:
             continue
         for other_name, question in ask.questions.items():
-            if not reply.fits({other_name: question}):
+            fitted = reply.fit({other_name: question})
+            if fitted is None:
                 continue
-            directed[(asker.name, other_name)] = reply.yes(other_name)
+            directed[(asker.name, other_name)] = fitted.yes(other_name)
     best: dict[tuple[str, str], float] = {}
     for (left_name, other), probability in directed.items():
         low, high = sorted((left_name, other))

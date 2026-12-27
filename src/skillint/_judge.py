@@ -16,6 +16,7 @@ from skillint._judge_types import (
     Answered,
     Ask,
     AskKey,
+    Fitted,
     Json,
     Noul,
     Oracle,
@@ -93,19 +94,19 @@ def verdict(signal: Signal, threshold: Threshold) -> Verdict:
     return Verdict.UNCERTAIN
 
 
-type Combiner = Callable[[Answered], Signal]
+type Combiner = Callable[[Fitted], Signal]
 
 
 def no_is_problem(key: str) -> Combiner:
     return lambda answers: Signal(1 - answers.yes(key), None)
 
 
-def workflow_without_checklist(answers: Answered) -> Signal:
+def workflow_without_checklist(answers: Fitted) -> Signal:
     return Signal(answers.yes("workflow_complex") * (1 - answers.yes("workflow_checklist")), None)
 
 
 def level_is_problem(key: str, *, low: bool) -> Combiner:
-    def signal(answers: Answered) -> Signal:
+    def signal(answers: Fitted) -> Signal:
         answer = answers.score(key)
         fraction = answer.fraction()
         return Signal(1 - fraction if low else fraction, answer.confidence)
@@ -419,12 +420,10 @@ def _skill_verdicts(
             if ask is None:
                 continue
             reply = replies.get(ask.key)
-            if not isinstance(reply, Answered):
+            fitted = reply.fit(check.questions) if isinstance(reply, Answered) else None
+            if fitted is None:
                 continue
-            # A cached or returned answer of the wrong kind counts as no answer.
-            if not reply.fits(check.questions):
-                continue
-            decision = verdict(check.signal(reply), check.threshold)
+            decision = verdict(check.signal(fitted), check.threshold)
             if decision is Verdict.FLAG:
                 text = subject.description if check.reads is Reads.DESCRIPTION else subject.body
                 assert text is not None

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -16,6 +15,7 @@ from skillint._explain import Explanation, explain
 from skillint._ignore import Ignores, check_patterns
 from skillint._markdown import markdown_workers
 from skillint._model import Diagnostic, Report, Severity, Skill, UsageError
+from skillint._output import printable, write_err, write_out
 from skillint._targets import Target
 
 if TYPE_CHECKING:
@@ -59,10 +59,10 @@ def main(argv: Sequence[str] | None = None) -> None:
 def run(argv: Sequence[str] | None = None, *, oracle: Oracle | None = None) -> int:
     tokens = list(sys.argv[1:] if argv is None else argv)
     if len(tokens) == 1 and tokens[0] in _HELP_FLAGS:
-        print(f"{_USAGE}\n       skillint [-h | --help | --version]")
+        write_out((*_USAGE.splitlines(), "       skillint [-h | --help | --version]"))
         return 0
     if tokens == ["--version"]:
-        print(f"skillint {version('skillint')}")
+        write_out((f"skillint {version('skillint')}",))
         return 0
     try:
         args = _arguments(tokens)
@@ -79,9 +79,9 @@ def run(argv: Sequence[str] | None = None, *, oracle: Oracle | None = None) -> i
         names = {skill.display_root: skill.directory_name for skill in skills}
         report = Report(args.ignores.filter(report.diagnostics, names))
     except UsageError as error:
-        print(error, file=sys.stderr)
+        write_err(str(line) for line in error.args)
         return 2
-    sys.stdout.write(_render(report, args, skills, explanations))
+    write_out(_render(report, args, skills, explanations))
     return int(any(item.severity.meets(args.fail_on) for item in report.diagnostics))
 
 
@@ -103,7 +103,7 @@ def _skill_roots(path: Path) -> tuple[Path, ...]:
                 found.append(link)
             else:
                 # Scanning through a link could leave the tree the caller named.
-                print(f"note: skipped symlinked directory {link}: not a skill", file=sys.stderr)
+                write_err((f"note: skipped symlinked directory {link}: not a skill",))
     if not found:
         raise UsageError(f"no skill directory under {path}")
     return tuple(found)
@@ -117,7 +117,7 @@ def _holds_skill_md(directory: Path) -> bool:
         return False
 
 
-def _help(command: str) -> str:
+def _help(command: str) -> list[str]:
     detail = {
         "lint": "Check skill structure, frontmatter, links and bundled files.",
         "validate": "Run lint, authoring and collection checks. --judge jev sends skill content to Jev.",
@@ -142,12 +142,12 @@ def _help(command: str) -> str:
             "Exit 0 on success, 1 on findings at the failure threshold, 2 on usage or scan errors.",
         ]
     )
-    return "\n".join(lines)
+    return lines
 
 
 def _arguments(argv: list[str]) -> _Arguments | None:
     if not argv or argv[0] not in _COMMAND_USAGE:
-        raise UsageError(_USAGE)
+        raise UsageError(*_USAGE.splitlines())
     command = argv[0]
     usage = _COMMAND_USAGE[command]
     allowed = {
@@ -174,7 +174,7 @@ def _arguments(argv: list[str]) -> _Arguments | None:
             paths.extend(tokens)
             break
         if token in _HELP_FLAGS:
-            print(_help(command))
+            write_out(_help(command))
             return None
         if token == "--explain" and command != "build":
             show_explanations = True
@@ -316,7 +316,7 @@ def _report(
 
 def _render(
     report: Report, args: _Arguments, skills: list[Skill], explanations: list[Explanation]
-) -> str:
+) -> list[str]:
     visible = [item for item in report.diagnostics if item.severity.meets(args.min_severity)]
     counts = Counter(item.severity for item in report.diagnostics)
     if args.style == "json":
@@ -330,29 +330,25 @@ def _render(
                 "shown": len(visible),
                 "fail_on": args.fail_on.name.lower(),
             }
-        return json.dumps(payload, indent=2) + "\n"
+        return _json_lines(payload)
     line = _github_item if args.style == "github" else _text_item
-    output = "".join(f"{line(item)}\n" for item in visible)
+    output = [line(item) for item in visible]
     for item in explanations:
         route = " -> ".join(item.chain) if item.chain else item.path
         hosts = f" [{', '.join(item.targets) or 'excluded'}]" if args.targets else ""
-        output += _printable(f"FILE {item.reason} {item.skill}/{route}{hosts}") + "\n"
+        output.append(f"FILE {item.reason} {item.skill}/{route}{hosts}")
     if args.summary:
-        output += (
+        output.append(
             f"Skills checked {len(skills)} | ERROR {counts[Severity.ERROR]} | "
             f"WARN {counts[Severity.WARN]} | INFO {counts[Severity.INFO]} | "
-            f"Shown {len(visible)}\n"
+            f"Shown {len(visible)}"
         )
     return output
 
 
-# Control characters, line separators and bidirectional overrides from a skill
-# must not move the cursor, add lines or reorder text in a terminal or a CI log.
-_UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
-
-
-def _printable(text: str) -> str:
-    return _UNSAFE.sub(lambda match: match[0].encode("unicode_escape").decode("ascii"), text)
+def _json_lines(payload: dict[str, object]) -> list[str]:
+    """Escape DEL, the one control character JSON leaves as it is, in a form JSON can read."""
+    return json.dumps(payload, indent=2).replace("\x7f", "\\u007f").splitlines()
 
 
 _GITHUB_LEVELS = {Severity.ERROR: "error", Severity.WARN: "warning", Severity.INFO: "notice"}
@@ -378,14 +374,10 @@ def _github_escape(text: str, *, property: bool) -> str:
     text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
     if property:
         text = text.replace(":", "%3A").replace(",", "%2C")
-    return _printable(text)
+    return printable(text)
 
 
 def _text_item(item: Diagnostic) -> str:
-    return _printable(_text_line(item))
-
-
-def _text_line(item: Diagnostic) -> str:
     location = item.skill
     if item.path:
         location = f"{location}/{item.path}" if location else item.path

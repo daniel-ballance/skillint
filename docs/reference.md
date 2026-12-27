@@ -72,7 +72,7 @@ skill directory is checked under the link's own name, which is the name a host
 would install it under. A symlink to any other directory is skipped with a note on
 stderr. Symlinks inside a skill are never followed.
 
-Text output escapes control characters and bidirectional overrides that come from
+Output escapes control characters and bidirectional overrides that come from
 a skill, so a file name or a frontmatter key cannot repaint your terminal. JSON
 output carries the original text.
 

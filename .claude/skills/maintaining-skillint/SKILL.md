@@ -41,6 +41,7 @@ standard library, because 3.13 is the oldest supported Python and development us
 | The model judge | `src/skillint/_judge.py`, `_judge_types.py`, `_overlap.py`, `_jev.py` |
 | The Markdown worker pool | `src/skillint/_markdown.py` |
 | Arguments, config and output formats | `src/skillint/cli.py`, `_config.py`, `_ignore.py` |
+| Writing to the terminal | `src/skillint/_output.py`, the only module that does |
 
 ## Add or change a rule
 
@@ -80,8 +81,9 @@ itself changes.
 - Public function signatures stay backward compatible.
 - Code must run on Python 3.13. Parenthesize `except (A, B):` and do not use
   `frozendict`. Ruff targets 3.13 and reports newer syntax.
-- Text output escapes control characters from a skill. Keep new output paths behind
-  `_printable` in `cli.py`.
+- All output goes through `write_out` and `write_err` in `_output.py`, which escape every
+  line. Ruff bans `print`, `sys.stdout` and `sys.stderr` elsewhere.
+- Read a judge answer through `Answered.fit(questions)`. A raw reply has no accessors.
 
 ## Update a host's frontmatter keys
 
