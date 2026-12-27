@@ -117,8 +117,8 @@ before enabling it on private skills.
 
 ## Development
 
-Skillint runs on Python 3.13 and later. Development uses Python 3.15 and uv 0.13.10
-or a later 0.13 release. From a checkout, run
+Skillint runs on Python 3.13 and later. Development uses Python 3.15 and uv 0.14 or
+later. From a checkout, run
 
 ```sh
 uv sync --locked --group dev
