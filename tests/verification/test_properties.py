@@ -12,7 +12,8 @@ from hypothesis import strategies as st
 from skillint import Diagnostic, Severity, Target, build_skill, lint_skill, load_skill
 from skillint._ignore import Ignores
 from skillint._model import DESCRIPTION_MAX, NAME_MAX, FrozenMap
-from skillint.cli import _UNSAFE, _github_escape, _printable
+from skillint._output import _UNSAFE, printable
+from skillint.cli import _github_escape
 
 _SLUG_CHAR = st.sampled_from("abcdefghijklmnopqrstuvwxyz0123456789")
 _SLUG_SEGMENT = st.text(alphabet=_SLUG_CHAR, min_size=1, max_size=12)
@@ -73,7 +74,7 @@ def test_ignores_filtering_is_monotonic_and_order_preserving(
 @given(text=st.text(max_size=120))
 @example("\x00\x1b[31m\x7f\u202e\u2028line1\nline2:prop,val%")
 def test_printable_and_github_escape_strip_unsafe_characters(text: str) -> None:
-    rendered = _printable(text)
+    rendered = printable(text)
     assert _UNSAFE.search(rendered) is None, "printable output must never contain unsafe controls"
     escaped = _github_escape(text, property=True)
     assert _UNSAFE.search(escaped) is None

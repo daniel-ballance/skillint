@@ -65,20 +65,24 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "UP", "TID251"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "T20", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "ruamel".msg = "Keep ruamel.yaml inside skillint._parse."
 "pymarkdown".msg = "Run pymarkdownlnt only inside the skillint._markdown child process."
 "typesafe_sdk".msg = "Import typesafe_sdk lazily inside skillint._jev only."
 "markdown_it".msg = "Keep markdown_it inside skillint._links."
+"sys.stdout".msg = "Use skillint._output.write_out, which escapes text from a skill."
+"sys.stderr".msg = "Use skillint._output.write_err, which escapes text from a skill."
 
 [tool.ruff.lint.per-file-ignores]
 "src/skillint/_parse.py" = ["TID251"]
 "src/skillint/_markdown.py" = ["TID251"]
 "src/skillint/_jev.py" = ["TID251"]
 "src/skillint/_links.py" = ["TID251"]
-"tests/*" = ["TID251"]
+"src/skillint/_output.py" = ["TID251"]
+"benchmarks/*" = ["T20"]
+"tests/*" = ["T20", "TID251"]
 
 [tool.ty.environment]
 python-version = "3.13"
