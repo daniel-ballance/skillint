@@ -171,12 +171,13 @@ def answer_from_sdk(answer: object) -> Answer | None:
 
 
 @dataclass(frozen=True, slots=True)
-class Answered:
-    answers: Mapping[str, Answer]
+class Fitted:
+    """Answers checked against their questions. Only `Answered.fit` makes one.
 
-    def fits(self, questions: Mapping[str, Question]) -> bool:
-        """Whether every question has an answer of its own kind."""
-        return all(_answers(question, self.answers.get(key)) for key, question in questions.items())
+    A raw reply has no accessors, so reading an unchecked answer is a type error.
+    """
+
+    answers: Mapping[str, Answer]
 
     def yes(self, key: str) -> float:
         answer = self.answers[key]
@@ -195,6 +196,19 @@ class Answered:
         if not isinstance(answer, ChoiceAnswer):
             raise TypeError(key)
         return answer
+
+
+@dataclass(frozen=True, slots=True)
+class Answered:
+    answers: Mapping[str, Answer]
+
+    def fit(self, questions: Mapping[str, Question]) -> Fitted | None:
+        """The answers to these questions, or None unless each has one of its own kind."""
+        if not all(
+            _answers(question, self.answers.get(key)) for key, question in questions.items()
+        ):
+            return None
+        return Fitted({key: self.answers[key] for key in questions})
 
     def to_json(self) -> str:
         return _canonical_json(

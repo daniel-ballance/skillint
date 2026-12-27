@@ -83,6 +83,7 @@ itself changes.
   `frozendict`. Ruff targets 3.13 and reports newer syntax.
 - All output goes through `write_out` and `write_err` in `_output.py`, which escape every
   line. Ruff bans `print`, `sys.stdout` and `sys.stderr` elsewhere.
+- Read a judge answer through `Answered.fit(questions)`. A raw reply has no accessors.
 
 ## Update a host's frontmatter keys
 
