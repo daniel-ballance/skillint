@@ -43,6 +43,8 @@ Notable changes to skillint. Versions follow [Semantic Versioning](https://semve
 - Output passed terminal control characters from a skill through unescaped, including
   the names in notes and errors on standard error.
 - A file name that the output encoding cannot hold ended the run with a traceback.
+- `build` turned a next-line character (U+0085) in frontmatter into a space, and split a
+  value such as `no` followed by a newline over two lines.
 
 ## 0.1.0
 

@@ -137,17 +137,17 @@ def _open_regular(path: str, flags: int) -> int:
 
 
 _STRING_TAG = "tag:yaml.org,2002:str"
+_BREAKS = frozenset("\n\r\x85\u2028\u2029")
 _YAML_1_1 = VersionedResolver(version=(1, 1))
 
 
 class _PortableRepresenter(SafeRepresenter):
-    """Quote strings that an older parser would read as another type."""
+    """Quote strings that a YAML 1.1 host would read as another type, fold or split."""
 
 
 def _represent_text(representer: SafeRepresenter, data: str) -> ScalarNode:
-    # Hosts read frontmatter with YAML 1.1 parsers too, where a plain `no` or `on` is a boolean.
-    if _YAML_1_1.resolve(ScalarNode, data, (True, False)) != _STRING_TAG:
-        return representer.represent_scalar(_STRING_TAG, data, style="'")
+    if _BREAKS & set(data) or _YAML_1_1.resolve(ScalarNode, data, (True, False)) != _STRING_TAG:
+        return representer.represent_scalar(_STRING_TAG, data, style='"')
     return representer.represent_str(data)
 
 
